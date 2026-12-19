@@ -6,14 +6,16 @@
   "workspaces": [
     "bank",
     "supplier",
-    "ecommerce/server"
+    "ecommerce/server",
+    "ecommerce/client"
   ],
   "scripts": {
     "db:init": "npm run db:init -w bank && npm run db:init -w supplier && npm run db:init -w ecommerce-server",
     "test:bank": "npm run test -w bank",
     "test:supplier": "npm run test -w supplier",
     "test:ecom": "npm run test -w ecommerce-server",
-    "dev": "concurrently -k -n BANK,SUPPLIER,ECOM -c yellow,cyan,magenta \"npm run dev -w bank\" \"npm run dev -w supplier\" \"npm run dev -w ecommerce-server\"",
+    "test:all": "npm run test:bank && npm run test:supplier && npm run test:ecom",
+    "dev": "concurrently -k -n BANK,SUPPLIER,ECOM,CLIENT -c yellow,cyan,magenta,green \"npm run dev -w bank\" \"npm run dev -w supplier\" \"npm run dev -w ecommerce-server\" \"npm run dev -w ecommerce-client\"",
     "start": "concurrently -k -n BANK,SUPPLIER,ECOM -c yellow,cyan,magenta \"npm start -w bank\" \"npm start -w supplier\" \"npm start -w ecommerce-server\""
   },
   "devDependencies": {

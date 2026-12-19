@@ -8,6 +8,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 const BANK = process.env.BANK_URL || 'http://localhost:4001/api';
+const SUPPLIER = process.env.SUPPLIER_URL || 'http://localhost:4002/api';
 const ECOM = process.env.ECOM_URL || 'http://localhost:4000/api';
 
 const children = [];
@@ -93,9 +94,10 @@ function cleanup() {
 }
 
 async function main() {
-  console.log(`Testing e-commerce (Part 4) at ${ECOM}\n`);
+  console.log(`Testing e-commerce (Parts 4 & 5) at ${ECOM}\n`);
 
   await startService('Bank', path.join(__dirname, '..', '..', '..', 'bank', 'src', 'server.js'), BANK);
+  await startService('Supplier', path.join(__dirname, '..', '..', '..', 'supplier', 'src', 'server.js'), SUPPLIER);
   await startService('E-commerce', path.join(__dirname, '..', 'src', 'server.js'), ECOM);
 
   const email = `rahim_${Date.now()}@test.com`;
@@ -144,6 +146,84 @@ async function main() {
   // ---------- Admin login check ----------
   r = await call(ECOM, 'POST', '/auth/login', { email: 'admin@daraz.com', password: 'admin123' });
   check('admin login -> 200 role=ADMIN', r.status === 200 && r.data.user.role === 'ADMIN', r.data);
+  const adminToken = r.data.token;
+
+  r = await call(ECOM, 'GET', '/admin/orders', null, token);
+  check('normal user blocked from /admin/orders -> 403', r.status === 403, r.data);
+
+  // ---------- Part 5: End-to-End Checkout Flow ----------
+  console.log('\nEnd-to-End Checkout (User -> Bank -> Ecom -> Supplier)');
+  const userStart = (await call(ECOM, 'GET', '/balance', null, token)).data.balance;
+  const ecomStart = (await call(ECOM, 'GET', '/admin/balance', null, adminToken)).data.balance;
+  const supStart = (await call(SUPPLIER, 'GET', '/balance')).data.balance;
+
+  const productsRes = await call(ECOM, 'GET', '/products');
+  const buds = productsRes.data.products.find((p) => p.sku === 'SKU-BUDS');
+  const watch = productsRes.data.products.find((p) => p.sku === 'SKU-WATCH');
+  const phone = productsRes.data.products.find((p) => p.sku === 'SKU-PHONE');
+
+  // Buy 2x Earbuds (2*3500=7000, cost 5000) + 1x Watch (6000, cost 4500) => total 13000, supplier 9500, profit 3500
+  r = await call(
+    ECOM,
+    'POST',
+    '/orders',
+    {
+      items: [
+        { product_id: buds.id, quantity: 2 },
+        { product_id: watch.id, quantity: 1 },
+      ],
+    },
+    token
+  );
+  check('POST /orders -> 201 SUPPLIED', r.status === 201 && r.data.order?.status === 'SUPPLIED', r.data);
+  check('order total = 13000, supplier_amount = 9500', r.data.order?.total_amount === 13000 && r.data.order?.supplier_amount === 9500, r.data.order);
+  check('order has 2 line items', r.data.order?.items?.length === 2, r.data.order?.items);
+
+  const userEnd = (await call(ECOM, 'GET', '/balance', null, token)).data.balance;
+  const ecomEnd = (await call(ECOM, 'GET', '/admin/balance', null, adminToken)).data.balance;
+  const supEnd = (await call(SUPPLIER, 'GET', '/balance')).data.balance;
+
+  check('user balance dropped by 13000', Math.abs((userStart - userEnd) - 13000) < 0.01, { userStart, userEnd });
+  check('ecom balance rose by profit (3500)', Math.abs((ecomEnd - ecomStart) - 3500) < 0.01, { ecomStart, ecomEnd });
+  check('supplier balance rose by 9500', Math.abs((supEnd - supStart) - 9500) < 0.01, { supStart, supEnd });
+
+  r = await call(ECOM, 'GET', '/orders', null, token);
+  check('GET /orders shows user order as SUPPLIED', r.status === 200 && r.data.orders[0]?.status === 'SUPPLIED', r.data);
+
+  r = await call(ECOM, 'GET', '/admin/orders', null, adminToken);
+  check('GET /admin/orders lists order for admin', r.status === 200 && r.data.orders.length >= 1, r.data);
+
+  // Manual deliver mode (auto_deliver: false -> PROCESSING -> deliver -> SUPPLIED)
+  r = await call(
+    ECOM,
+    'POST',
+    '/orders',
+    { items: [{ product_id: buds.id, quantity: 1 }], auto_deliver: false },
+    token
+  );
+  check('auto_deliver=false -> order stays PROCESSING', r.status === 201 && r.data.order?.status === 'PROCESSING', r.data);
+  const procOrderId = r.data.order.id;
+
+  const supList = await call(SUPPLIER, 'GET', '/supplies?status=PAID');
+  const matchingSupply = supList.data.supplies.find((s) => s.ecom_order_id === procOrderId);
+  check('supplier has PAID supply waiting for delivery', Boolean(matchingSupply), supList.data);
+
+  if (matchingSupply) {
+    await call(SUPPLIER, 'POST', `/supplies/${matchingSupply.id}/deliver`);
+    const ordCheck = await call(ECOM, 'GET', `/orders/${procOrderId}`, null, token);
+    check('after supplier deliver -> order becomes SUPPLIED', ordCheck.data.order?.status === 'SUPPLIED', ordCheck.data);
+  }
+
+  // Low-balance failure test (Fatima 3003 has 2000, phone costs 25000)
+  const lowEmail = `fatima_${Date.now()}@test.com`;
+  const regLow = await call(ECOM, 'POST', '/auth/register', { name: 'Fatima', email: lowEmail, password: 'pass' });
+  const lowToken = regLow.data.token;
+  await call(ECOM, 'POST', '/bank-setup', { account_no: '3003', secret: '3333' }, lowToken);
+  r = await call(ECOM, 'POST', '/orders', { items: [{ product_id: phone.id, quantity: 1 }] }, lowToken);
+  check('insufficient funds -> 400 INSUFFICIENT_FUNDS', r.status === 400 && r.data.code === 'INSUFFICIENT_FUNDS', r.data);
+
+  const lowOrders = await call(ECOM, 'GET', '/orders', null, lowToken);
+  check('failed payment creates no order', lowOrders.data.orders.length === 0, lowOrders.data);
 
   console.log(`\n${passed} passed, ${failed} failed`);
   cleanup();

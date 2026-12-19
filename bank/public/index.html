@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TrustBank — Organisation Dashboard</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #f1f5f9; color: #0f172a; }
+    header { background: linear-gradient(135deg, #0f172a, #1e3a8a); color: #fff; padding: 18px 24px; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { margin: 0; font-size: 20px; }
+    header span { font-size: 13px; opacity: .8; }
+    .container { max-width: 1120px; margin: 24px auto; padding: 0 16px; display: grid; gap: 20px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 18px 20px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+    .stat-label { font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: .04em; }
+    .stat-val { font-size: 28px; font-weight: 700; margin-top: 6px; color: #0f172a; }
+    .grid-2 { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+    @media (max-width: 860px) { .grid-2 { grid-template-columns: 1fr; } }
+    h2 { margin: 0 0 14px; font-size: 16px; display: flex; justify-content: space-between; align-items: center; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td { text-align: left; padding: 10px 10px; border-bottom: 1px solid #f1f5f9; }
+    th { font-size: 11.5px; text-transform: uppercase; color: #64748b; background: #f8fafc; }
+    .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+    .b-USER { background: #e0f2fe; color: #0369a1; }
+    .b-ECOMMERCE { background: #ffedd5; color: #c2410c; }
+    .b-SUPPLIER { background: #ccfbf1; color: #0f766e; }
+    .b-COMPLETED { background: #dcfce7; color: #15803d; }
+    .b-PENDING { background: #fef3c7; color: #b45309; }
+    .b-CANCELLED { background: #fee2e2; color: #b91c1c; }
+    input, select, button { font: inherit; }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 12.5px; font-weight: 600; color: #334155; margin-bottom: 4px; }
+    .form-group input, .form-group select { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; }
+    .btn { background: #1d4ed8; color: #fff; border: 0; padding: 9px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13.5px; }
+    .btn:hover { background: #1e40af; }
+    .btn-sm { background: #f8fafc; color: #0f172a; border: 1px solid #cbd5e1; padding: 5px 10px; border-radius: 7px; font-size: 12px; cursor: pointer; }
+    .msg { font-size: 12.5px; margin-top: 8px; padding: 8px 10px; border-radius: 8px; display: none; }
+    .msg.ok { display: block; background: #dcfce7; color: #166534; }
+    .msg.err { display: block; background: #fee2e2; color: #991b1b; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>TrustBank API Dashboard</h1>
+      <span>Port 4001 · Auto-refreshes every 4s</span>
+    </div>
+    <button class="btn-sm" onclick="loadAll()">Refresh Now</button>
+  </header>
+
+  <div class="container">
+    <div class="stats">
+      <div class="card">
+        <div class="stat-label">Total Accounts</div>
+        <div class="stat-val" id="statAccounts">-</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Total Money in Bank</div>
+        <div class="stat-val" id="statTotalMoney">-</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Transactions</div>
+        <div class="stat-val" id="statTxns">-</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>Accounts</h2>
+        <table>
+          <thead>
+            <tr><th>Account #</th><th>Holder</th><th>Type</th><th>Balance</th></tr>
+          </thead>
+          <tbody id="accountsBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>Open New Account</h2>
+        <form id="openForm">
+          <div class="form-group">
+            <label>Holder Name</label>
+            <input name="holder_name" required placeholder="e.g. Ayesha Khan" />
+          </div>
+          <div class="form-group">
+            <label>Secret / PIN (min 4 chars)</label>
+            <input name="secret" required minlength="4" placeholder="e.g. 4444" />
+          </div>
+          <div class="form-group">
+            <label>Initial Balance (৳)</label>
+            <input name="initial_balance" type="number" min="0" step="0.01" value="50000" />
+          </div>
+          <div class="form-group">
+            <label>Account Type</label>
+            <select name="type">
+              <option value="USER">USER</option>
+              <option value="ECOMMERCE">ECOMMERCE</option>
+              <option value="SUPPLIER">SUPPLIER</option>
+            </select>
+          </div>
+          <button class="btn" type="submit" style="width:100%">Create Account</button>
+          <div id="formMsg" class="msg"></div>
+        </form>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>Recent Transactions</span>
+        <select id="statusFilter" onchange="loadAll()" style="font-size:12.5px; padding:4px 8px; border-radius:6px; border:1px solid #cbd5e1;">
+          <option value="">All Statuses</option>
+          <option value="COMPLETED">COMPLETED</option>
+          <option value="PENDING">PENDING</option>
+          <option value="CANCELLED">CANCELLED</option>
+        </select>
+      </h2>
+      <table>
+        <thead>
+          <tr><th>ID</th><th>From</th><th>To</th><th>Amount</th><th>Kind</th><th>Status</th><th>Note</th></tr>
+        </thead>
+        <tbody id="txnsBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const fmt = (n) => '৳' + Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    async function loadAll() {
+      const status = document.getElementById('statusFilter').value;
+      const [accRes, txnRes] = await Promise.all([
+        fetch('/api/accounts').then((r) => r.json()),
+        fetch('/api/transactions' + (status ? '?status=' + status : '')).then((r) => r.json()),
+      ]);
+      const accounts = accRes.accounts || [];
+      const txns = txnRes.transactions || [];
+
+      document.getElementById('statAccounts').textContent = accounts.length;
+      const total = accounts.reduce((s, a) => s + Number(a.balance), 0);
+      document.getElementById('statTotalMoney').textContent = fmt(total);
+      document.getElementById('statTxns').textContent = txns.length;
+
+      document.getElementById('accountsBody').innerHTML = accounts.map((a) => `
+        <tr>
+          <td><strong>${a.account_no}</strong></td>
+          <td>${a.holder_name}</td>
+          <td><span class="badge b-${a.type}">${a.type}</span></td>
+          <td><strong>${fmt(a.balance)}</strong></td>
+        </tr>
+      `).join('');
+
+      document.getElementById('txnsBody').innerHTML = txns.length ? txns.map((t) => `
+        <tr>
+          <td>#${t.id}</td>
+          <td>${t.from_account}</td>
+          <td>${t.to_account}</td>
+          <td><strong>${fmt(t.amount)}</strong></td>
+          <td>${t.kind}</td>
+          <td><span class="badge b-${t.status}">${t.status}</span></td>
+          <td style="color:#64748b">${t.note || '-'}</td>
+        </tr>
+      `).join('') : '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:20px;">No transactions yet</td></tr>';
+    }
+
+    document.getElementById('openForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('formMsg');
+      msg.className = 'msg';
+      const fd = new FormData(e.target);
+      const body = Object.fromEntries(fd.entries());
+      const res = await fetch('/api/accounts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        msg.textContent = `Account #${data.account.account_no} created!`;
+        msg.className = 'msg ok';
+        e.target.reset();
+        loadAll();
+      } else {
+        msg.textContent = data.error || 'Failed';
+        msg.className = 'msg err';
+      }
+    });
+
+    loadAll();
+    setInterval(loadAll, 4000);
+  </script>
+</body>
+</html>

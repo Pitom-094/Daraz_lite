@@ -47,10 +47,38 @@ async function getBankBalance(accountNo, secret) {
   return postJson(`${BANK_API()}/accounts/balance`, { account_no: accountNo, secret }, 'bank');
 }
 
+// Instant transfer: user -> e-commerce
+async function transferBank(fromAccount, secret, toAccount, amount, note) {
+  return postJson(
+    `${BANK_API()}/transfer`,
+    { from_account: fromAccount, secret, to_account: toAccount, amount, note },
+    'bank'
+  );
+}
+
+// Create a COLLECTABLE record: e-commerce -> supplier
+async function createBankTransaction(fromAccount, secret, toAccount, amount, note) {
+  return postJson(
+    `${BANK_API()}/transactions`,
+    { from_account: fromAccount, secret, to_account: toAccount, amount, note },
+    'bank'
+  );
+}
+
+// Ask the Supplier service to validate the txn and supply the items
+async function requestSupply(ecomOrderId, txnId, items, autoDeliver) {
+  const body = { ecom_order_id: ecomOrderId, txn_id: txnId, items };
+  if (autoDeliver !== undefined) body.auto_deliver = autoDeliver;
+  return postJson(`${SUPPLIER_API()}/supply`, body, 'supplier');
+}
+
 module.exports = {
   BANK_API,
   SUPPLIER_API,
   postJson,
   verifyBankAccount,
   getBankBalance,
+  transferBank,
+  createBankTransaction,
+  requestSupply,
 };

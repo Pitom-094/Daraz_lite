@@ -12,6 +12,7 @@ const PORT = process.env.PORT || 4001;
 
 app.use(cors());
 app.use(express.json());
+app.use(express.static(path.join(__dirname, '..', 'public')));
 
 // Root - simple info so the browser doesn't show 404
 app.get('/', (req, res) => {

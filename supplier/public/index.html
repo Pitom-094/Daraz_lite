@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prime Supplier Co. — Dashboard</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #f1f5f9; color: #0f172a; }
+    header { background: linear-gradient(135deg, #0f766e, #0d9488); color: #fff; padding: 18px 24px; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { margin: 0; font-size: 20px; }
+    header span { font-size: 13px; opacity: .85; }
+    .container { max-width: 1120px; margin: 24px auto; padding: 0 16px; display: grid; gap: 20px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 18px 20px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+    .stat-label { font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: .04em; }
+    .stat-val { font-size: 28px; font-weight: 700; margin-top: 6px; color: #0f172a; }
+    h2 { margin: 0 0 14px; font-size: 16px; display: flex; justify-content: space-between; align-items: center; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td { text-align: left; padding: 10px 10px; border-bottom: 1px solid #f1f5f9; }
+    th { font-size: 11.5px; text-transform: uppercase; color: #64748b; background: #f8fafc; }
+    .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+    .b-SUPPLIED { background: #dcfce7; color: #15803d; }
+    .b-PAID { background: #fef3c7; color: #b45309; }
+    .b-RECEIVED { background: #e0f2fe; color: #0369a1; }
+    .b-REJECTED { background: #fee2e2; color: #b91c1c; }
+    .btn { background: #0d9488; color: #fff; border: 0; padding: 6px 12px; border-radius: 7px; font-weight: 600; cursor: pointer; font-size: 12.5px; }
+    .btn:hover { background: #0f766e; }
+    .btn-sm { background: #f8fafc; color: #0f172a; border: 1px solid #cbd5e1; padding: 5px 10px; border-radius: 7px; font-size: 12px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Prime Supplier Co. Dashboard</h1>
+      <span>Port 4002 · Auto-refreshes every 4s</span>
+    </div>
+    <button class="btn-sm" onclick="loadAll()">Refresh Now</button>
+  </header>
+
+  <div class="container">
+    <div class="stats">
+      <div class="card">
+        <div class="stat-label">Supplier Bank Balance (#2001)</div>
+        <div class="stat-val" id="statBalance">-</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Total Supply Requests</div>
+        <div class="stat-val" id="statCount">-</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Supplied Orders</div>
+        <div class="stat-val" id="statSupplied">-</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Supplier Catalog &amp; Stock</h2>
+      <table>
+        <thead>
+          <tr><th>SKU</th><th>Product Name</th><th>Unit Cost</th><th>Stock</th></tr>
+        </thead>
+        <tbody id="productsBody"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Incoming Supply Requests</h2>
+      <table>
+        <thead>
+          <tr><th>ID</th><th>E-com Order</th><th>Bank Txn</th><th>Items</th><th>Amount</th><th>Status</th><th>Note</th><th>Action</th></tr>
+        </thead>
+        <tbody id="suppliesBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const fmt = (n) => '৳' + Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    async function loadAll() {
+      const [balRes, prodRes, supRes] = await Promise.all([
+        fetch('/api/balance').then((r) => r.json()).catch(() => ({ balance: null })),
+        fetch('/api/products').then((r) => r.json()),
+        fetch('/api/supplies').then((r) => r.json()),
+      ]);
+
+      document.getElementById('statBalance').textContent =
+        balRes.balance !== null && balRes.balance !== undefined ? fmt(balRes.balance) : 'Bank Offline';
+
+      const products = prodRes.products || [];
+      const supplies = supRes.supplies || [];
+      document.getElementById('statCount').textContent = supplies.length;
+      document.getElementById('statSupplied').textContent = supplies.filter((s) => s.status === 'SUPPLIED').length;
+
+      document.getElementById('productsBody').innerHTML = products.map((p) => `
+        <tr>
+          <td><code>${p.sku}</code></td>
+          <td><strong>${p.name}</strong></td>
+          <td>${fmt(p.unit_cost)}</td>
+          <td>${p.stock}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('suppliesBody').innerHTML = supplies.length ? supplies.map((s) => {
+        const items = Array.isArray(s.items) ? s.items : JSON.parse(s.items || '[]');
+        const itemsText = items.map((i) => `${i.sku} ×${i.quantity}`).join(', ');
+        return `
+          <tr>
+            <td>#${s.id}</td>
+            <td>Order #${s.ecom_order_id}</td>
+            <td>Txn #${s.txn_id}</td>
+            <td>${itemsText}</td>
+            <td><strong>${fmt(s.amount)}</strong></td>
+            <td><span class="badge b-${s.status}">${s.status}</span></td>
+            <td style="color:#64748b">${s.note || '-'}</td>
+            <td>
+              ${s.status === 'PAID'
+                ? `<button class="btn" onclick="deliver(${s.id})">Deliver</button>`
+                : '<span style="color:#94a3b8;font-size:12px">-</span>'}
+            </td>
+          </tr>
+        `;
+      }).join('') : '<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:20px;">No supply requests yet</td></tr>';
+    }
+
+    async function deliver(id) {
+      const res = await fetch('/api/supplies/' + id + '/deliver', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) alert(data.error || 'Deliver failed');
+      loadAll();
+    }
+
+    loadAll();
+    setInterval(loadAll, 4000);
+  </script>
+</body>
+</html>

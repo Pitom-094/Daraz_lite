@@ -6,6 +6,7 @@ const cors = require('cors');
 const pool = require('./db');
 const authRoutes = require('./routes/auth');
 const catalogRoutes = require('./routes/catalog');
+const orderRoutes = require('./routes/orders');
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -30,10 +31,10 @@ app.get('/api/health', async (req, res) => {
   res.json({ service: 'ecommerce', status: 'ok', db });
 });
 
-// Part 4 routes: auth, bank-setup, products, balance
+// Part 4 & 5 routes
 app.use('/api', authRoutes);
 app.use('/api', catalogRoutes);
-// TODO (Part 5): orders + supplier callback routes
+app.use('/api', orderRoutes);
 
 // 404 handler
 app.use((req, res) => {

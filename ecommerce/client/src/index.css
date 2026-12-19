@@ -1,0 +1,7 @@
+@import "tailwindcss";
+
+@theme {
+  --color-daraz: #f85606;
+  --color-daraz-dark: #d94802;
+  --color-daraz-light: #fff1eb;
+}
