@@ -116,6 +116,7 @@ router.post(
     const allowedMethods = ['TRUSTBANK', 'BKASH', 'NAGAD', 'ROCKET', 'CARD'];
     const rawMethod = String(req.body.payment_method || 'TRUSTBANK').toUpperCase();
     const paymentMethod = allowedMethods.includes(rawMethod) ? rawMethod : 'TRUSTBANK';
+    const mobileTag = req.body.mobile_number ? ` · ${String(req.body.mobile_number).trim()}` : '';
     const checkoutSecret =
       req.body.bank_secret !== undefined && String(req.body.bank_secret).trim() !== ''
         ? String(req.body.bank_secret)
@@ -127,7 +128,7 @@ router.post(
       checkoutSecret,
       ECOM_ACC(),
       totalAmount,
-      `[${paymentMethod}] Order payment by ${req.user.email}`
+      `[${paymentMethod}${mobileTag}] Order payment by ${req.user.email}`
     );
 
     // 2. Save the PAID order + items in ecommerce_db

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Minus, Plus, ShoppingCart, CheckCircle2, AlertCircle, ArrowRight, Star, Clock, Sparkles, X, Lock, Smartphone, Landmark, CreditCard } from 'lucide-react';
+import { Minus, Plus, ShoppingCart, CheckCircle2, AlertCircle, ArrowRight, Star, Clock, Sparkles, X, Lock, Smartphone, Landmark, CreditCard, Phone, ShieldCheck } from 'lucide-react';
 import api, { getErrorMessage } from '../api';
 import { useAuth } from '../context/AuthContext';
 import ProductVisual from '../components/ProductVisual';
@@ -26,7 +26,11 @@ export default function Products() {
   // Payment gateway modal state
   const [showPayModal, setShowPayModal] = useState(false);
   const [payMethod, setPayMethod] = useState('BKASH');
+  const [mobileNumber, setMobileNumber] = useState('');
   const [pin, setPin] = useState('');
+  const [payStep, setPayStep] = useState('details'); // 'details' | 'otp'
+  const [generatedOtp, setGeneratedOtp] = useState('');
+  const [otpInput, setOtpInput] = useState('');
   const [payError, setPayError] = useState('');
 
   useEffect(() => {
@@ -62,13 +66,39 @@ export default function Products() {
     if (selectedItems.length === 0) return;
     setPayError('');
     setPin('');
+    setMobileNumber('');
+    setOtpInput('');
+    setGeneratedOtp('');
+    setPayStep('details');
     setShowPayModal(true);
+  }
+
+  function handleSendOtp(e) {
+    e.preventDefault();
+    setPayError('');
+    const cleanPhone = mobileNumber.trim();
+    if (!/^01[3-9]\d{8}$/.test(cleanPhone) && cleanPhone.length < 10) {
+      setPayError('Please enter a valid mobile number (e.g. 01712345678)');
+      return;
+    }
+    if (pin.trim().length < 4) {
+      setPayError('Please enter your 4+ digit secret PIN');
+      return;
+    }
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    setGeneratedOtp(code);
+    setOtpInput('');
+    setPayStep('otp');
   }
 
   async function handleConfirmPayment(e) {
     e.preventDefault();
     if (selectedItems.length === 0) return;
     setPayError('');
+    if (otpInput.trim() !== generatedOtp) {
+      setPayError('Invalid OTP code. Please check the 6-digit code sent to your mobile.');
+      return;
+    }
     setError('');
     setResult(null);
     setBusy(true);
@@ -79,6 +109,7 @@ export default function Products() {
           quantity: x.quantity,
         })),
         payment_method: payMethod,
+        mobile_number: mobileNumber.trim(),
         bank_secret: pin,
       };
       const { data } = await api.post('/orders', payload);
@@ -297,14 +328,14 @@ export default function Products() {
           ))}
         </div>
       </div>
-      {/* Realistic Payment Gateway Modal */}
+      {/* Realistic Payment Gateway Modal (Mobile + PIN + OTP) */}
       {showPayModal && (
         <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
               <div>
                 <div className="text-[11px] uppercase tracking-wider text-slate-400">
-                  Daraz Secure Checkout
+                  Daraz Secure Checkout · Step {payStep === 'details' ? '1/2' : '2/2'}
                 </div>
                 <div className="font-bold text-lg">
                   Pay ৳{totalAmount.toLocaleString()}
@@ -319,82 +350,158 @@ export default function Products() {
               </button>
             </div>
 
-            <form onSubmit={handleConfirmPayment} className="p-6 space-y-5">
-              <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">
-                  Choose Payment Method
-                </div>
-                <div className="grid grid-cols-1 gap-2">
-                  {PAYMENT_METHODS.map((m) => {
-                    const Icon = m.Icon;
-                    const active = payMethod === m.id;
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setPayMethod(m.id)}
-                        className={`flex items-center gap-3 p-3 rounded-xl border text-left transition cursor-pointer ${
-                          active ? `${m.ring} ring-1` : 'border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        <div className={`w-9 h-9 rounded-lg ${m.color} text-white flex items-center justify-center shrink-0`}>
-                          <Icon className="w-4 h-4" />
-                        </div>
-                        <div className="flex-1">
-                          <div className="font-bold text-sm text-slate-900">{m.name}</div>
-                          <div className="text-xs text-slate-500">{m.sub}</div>
-                        </div>
-                        <div
-                          className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                            active ? 'border-daraz' : 'border-slate-300'
+            {payStep === 'details' ? (
+              <form onSubmit={handleSendOtp} className="p-6 space-y-4">
+                <div>
+                  <div className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                    Choose Payment Method
+                  </div>
+                  <div className="grid grid-cols-1 gap-2">
+                    {PAYMENT_METHODS.map((m) => {
+                      const Icon = m.Icon;
+                      const active = payMethod === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setPayMethod(m.id)}
+                          className={`flex items-center gap-3 p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                            active ? `${m.ring} ring-1` : 'border-slate-200 hover:bg-slate-50'
                           }`}
                         >
-                          {active && <div className="w-2 h-2 rounded-full bg-daraz" />}
-                        </div>
-                      </button>
-                    );
-                  })}
+                          <div className={`w-8 h-8 rounded-lg ${m.color} text-white flex items-center justify-center shrink-0`}>
+                            <Icon className="w-4 h-4" />
+                          </div>
+                          <div className="flex-1">
+                            <div className="font-bold text-sm text-slate-900">{m.name}</div>
+                            <div className="text-[11px] text-slate-500">{m.sub}</div>
+                          </div>
+                          <div
+                            className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
+                              active ? 'border-daraz' : 'border-slate-300'
+                            }`}
+                          >
+                            {active && <div className="w-2 h-2 rounded-full bg-daraz" />}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
 
-              <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-200 text-xs text-slate-600 flex items-center justify-between">
-                <span>Linked Account / Wallet</span>
-                <strong className="text-slate-900 font-mono">#{user?.bank_account}</strong>
-              </div>
+                <div className="bg-slate-50 rounded-xl p-3 border border-slate-200 text-xs text-slate-600 flex items-center justify-between">
+                  <span>Linked Bank Account</span>
+                  <strong className="text-slate-900 font-mono">#{user?.bank_account}</strong>
+                </div>
 
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  Enter {PAYMENT_METHODS.find((m) => m.id === payMethod)?.name} / Bank PIN
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Mobile Number
+                    </label>
+                    <div className="relative">
+                      <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                      <input
+                        type="tel"
+                        required
+                        value={mobileNumber}
+                        onChange={(e) => setMobileNumber(e.target.value)}
+                        placeholder="017XXXXXXXX"
+                        className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-daraz/40 focus:border-daraz"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Secret PIN
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                      <input
+                        type="password"
+                        required
+                        value={pin}
+                        onChange={(e) => setPin(e.target.value)}
+                        placeholder="Bank PIN"
+                        className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-daraz/40 focus:border-daraz"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {payError && (
+                  <div className="bg-red-50 border border-red-200 text-red-700 text-xs px-3.5 py-2.5 rounded-lg">
+                    {payError}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  className="w-full bg-daraz hover:bg-daraz-dark text-white font-bold py-3 rounded-xl transition cursor-pointer shadow-sm"
+                >
+                  Send OTP to Mobile
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleConfirmPayment} className="p-6 space-y-4">
+                <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 text-xs text-emerald-900">
+                  <div className="font-bold flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                    Demo SMS OTP Sent to {mobileNumber}
+                  </div>
+                  <div className="mt-1">
+                    Your 6-digit verification code is:{' '}
+                    <span className="font-mono font-extrabold text-sm bg-white px-2 py-0.5 rounded border border-emerald-300">
+                      {generatedOtp}
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                    Enter 6-Digit OTP Code
+                  </label>
                   <input
-                    type="password"
+                    type="text"
                     required
-                    value={pin}
-                    onChange={(e) => setPin(e.target.value)}
-                    placeholder="Enter your secret PIN"
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-daraz/40 focus:border-daraz"
+                    maxLength={6}
+                    value={otpInput}
+                    onChange={(e) => setOtpInput(e.target.value)}
+                    placeholder="Enter 6-digit OTP"
+                    className="w-full text-center tracking-[0.35em] font-mono text-lg font-bold px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-daraz/40 focus:border-daraz"
                   />
                 </div>
-              </div>
 
-              {payError && (
-                <div className="bg-red-50 border border-red-200 text-red-700 text-xs px-3.5 py-2.5 rounded-lg">
-                  {payError}
+                {payError && (
+                  <div className="bg-red-50 border border-red-200 text-red-700 text-xs px-3.5 py-2.5 rounded-lg">
+                    {payError}
+                  </div>
+                )}
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setPayError('');
+                      setPayStep('details');
+                    }}
+                    className="px-4 py-3 rounded-xl border border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-50 cursor-pointer"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="flex-1 bg-daraz hover:bg-daraz-dark text-white font-bold py-3 rounded-xl transition disabled:opacity-60 cursor-pointer shadow-sm"
+                  >
+                    {busy
+                      ? `Authorizing ${PAYMENT_METHODS.find((m) => m.id === payMethod)?.name}...`
+                      : `Verify OTP & Pay ৳${totalAmount.toLocaleString()}`}
+                  </button>
                 </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={busy}
-                className="w-full bg-daraz hover:bg-daraz-dark text-white font-bold py-3 rounded-xl transition disabled:opacity-60 cursor-pointer shadow-sm"
-              >
-                {busy
-                  ? `Authorizing ${PAYMENT_METHODS.find((m) => m.id === payMethod)?.name}...`
-                  : `Confirm & Pay ৳${totalAmount.toLocaleString()}`}
-              </button>
-            </form>
+              </form>
+            )}
           </div>
         </div>
       )}
