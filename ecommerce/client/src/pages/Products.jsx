@@ -1,17 +1,33 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Minus, Plus, ShoppingCart, CheckCircle2, AlertCircle, ArrowRight, Star, Clock, Sparkles } from 'lucide-react';
+import { Minus, Plus, ShoppingCart, CheckCircle2, AlertCircle, ArrowRight, Star, Clock, Sparkles, X, Lock, Smartphone, Landmark, CreditCard } from 'lucide-react';
 import api, { getErrorMessage } from '../api';
+import { useAuth } from '../context/AuthContext';
 import ProductVisual from '../components/ProductVisual';
 import { PRODUCT_META, COMING_SOON_PRODUCTS } from '../data/showcaseCatalog';
 
+const PAYMENT_METHODS = [
+  { id: 'BKASH', name: 'bKash', sub: 'Mobile Wallet · Instant Pay', color: 'bg-[#E2136E]', ring: 'border-[#E2136E] bg-pink-50/70', Icon: Smartphone },
+  { id: 'NAGAD', name: 'Nagad', sub: 'Digital Wallet · 0% Fee', color: 'bg-[#F6921E]', ring: 'border-[#F6921E] bg-orange-50/70', Icon: Smartphone },
+  { id: 'ROCKET', name: 'Rocket', sub: 'DBBL Mobile Banking', color: 'bg-[#8C3494]', ring: 'border-[#8C3494] bg-purple-50/70', Icon: Smartphone },
+  { id: 'TRUSTBANK', name: 'TrustBank Direct', sub: 'Linked Bank Account', color: 'bg-blue-700', ring: 'border-blue-700 bg-blue-50/70', Icon: Landmark },
+  { id: 'CARD', name: 'Visa / Mastercard', sub: 'Debit or Credit Card', color: 'bg-slate-800', ring: 'border-slate-800 bg-slate-100/70', Icon: CreditCard },
+];
+
 export default function Products() {
+  const { user } = useAuth();
   const [products, setProducts] = useState([]);
   const [quantities, setQuantities] = useState({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
+
+  // Payment gateway modal state
+  const [showPayModal, setShowPayModal] = useState(false);
+  const [payMethod, setPayMethod] = useState('BKASH');
+  const [pin, setPin] = useState('');
+  const [payError, setPayError] = useState('');
 
   useEffect(() => {
     api
@@ -42,8 +58,17 @@ export default function Products() {
     0
   );
 
-  async function handleCheckout() {
+  function openCheckoutModal() {
     if (selectedItems.length === 0) return;
+    setPayError('');
+    setPin('');
+    setShowPayModal(true);
+  }
+
+  async function handleConfirmPayment(e) {
+    e.preventDefault();
+    if (selectedItems.length === 0) return;
+    setPayError('');
     setError('');
     setResult(null);
     setBusy(true);
@@ -53,12 +78,15 @@ export default function Products() {
           product_id: x.product.id,
           quantity: x.quantity,
         })),
+        payment_method: payMethod,
+        bank_secret: pin,
       };
       const { data } = await api.post('/orders', payload);
-      setResult(data);
+      setResult({ ...data, paidVia: payMethod });
       setQuantities({});
+      setShowPayModal(false);
     } catch (err) {
-      setError(getErrorMessage(err, 'Payment failed'));
+      setPayError(getErrorMessage(err, 'Payment failed'));
     } finally {
       setBusy(false);
     }
@@ -88,9 +116,10 @@ export default function Products() {
             <div>
               <h3 className="font-bold text-emerald-900">{result.message}</h3>
               <p className="text-sm text-emerald-800 mt-0.5">
-                Order <strong>#{result.order.id}</strong> · Total paid:{' '}
+                Order <strong>#{result.order.id}</strong> · Paid via{' '}
+                <strong>{PAYMENT_METHODS.find((m) => m.id === result.paidVia)?.name || 'TrustBank'}</strong> · Total:{' '}
                 <strong>৳{Number(result.order.total_amount).toLocaleString()}</strong> · Status:{' '}
-                <strong>{result.order.status}</strong> · New Bank Balance:{' '}
+                <strong>{result.order.status}</strong> · New Balance:{' '}
                 <strong>৳{Number(result.user_balance).toLocaleString()}</strong>
               </p>
               {result.warning && (
@@ -228,11 +257,11 @@ export default function Products() {
 
             <button
               type="button"
-              onClick={handleCheckout}
+              onClick={openCheckoutModal}
               disabled={selectedItems.length === 0 || busy}
               className="mt-5 w-full bg-daraz hover:bg-daraz-dark text-white font-semibold py-3 rounded-xl transition disabled:opacity-50 cursor-pointer"
             >
-              {busy ? 'Processing Payment & Supply...' : 'Buy & Pay via Bank'}
+              Proceed to Pay
             </button>
           </div>
         </div>
@@ -268,6 +297,107 @@ export default function Products() {
           ))}
         </div>
       </div>
+      {/* Realistic Payment Gateway Modal */}
+      {showPayModal && (
+        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+              <div>
+                <div className="text-[11px] uppercase tracking-wider text-slate-400">
+                  Daraz Secure Checkout
+                </div>
+                <div className="font-bold text-lg">
+                  Pay ৳{totalAmount.toLocaleString()}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => !busy && setShowPayModal(false)}
+                className="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmPayment} className="p-6 space-y-5">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">
+                  Choose Payment Method
+                </div>
+                <div className="grid grid-cols-1 gap-2">
+                  {PAYMENT_METHODS.map((m) => {
+                    const Icon = m.Icon;
+                    const active = payMethod === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setPayMethod(m.id)}
+                        className={`flex items-center gap-3 p-3 rounded-xl border text-left transition cursor-pointer ${
+                          active ? `${m.ring} ring-1` : 'border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className={`w-9 h-9 rounded-lg ${m.color} text-white flex items-center justify-center shrink-0`}>
+                          <Icon className="w-4 h-4" />
+                        </div>
+                        <div className="flex-1">
+                          <div className="font-bold text-sm text-slate-900">{m.name}</div>
+                          <div className="text-xs text-slate-500">{m.sub}</div>
+                        </div>
+                        <div
+                          className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
+                            active ? 'border-daraz' : 'border-slate-300'
+                          }`}
+                        >
+                          {active && <div className="w-2 h-2 rounded-full bg-daraz" />}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-200 text-xs text-slate-600 flex items-center justify-between">
+                <span>Linked Account / Wallet</span>
+                <strong className="text-slate-900 font-mono">#{user?.bank_account}</strong>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  Enter {PAYMENT_METHODS.find((m) => m.id === payMethod)?.name} / Bank PIN
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                  <input
+                    type="password"
+                    required
+                    value={pin}
+                    onChange={(e) => setPin(e.target.value)}
+                    placeholder="Enter your secret PIN"
+                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-daraz/40 focus:border-daraz"
+                  />
+                </div>
+              </div>
+
+              {payError && (
+                <div className="bg-red-50 border border-red-200 text-red-700 text-xs px-3.5 py-2.5 rounded-lg">
+                  {payError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={busy}
+                className="w-full bg-daraz hover:bg-daraz-dark text-white font-bold py-3 rounded-xl transition disabled:opacity-60 cursor-pointer shadow-sm"
+              >
+                {busy
+                  ? `Authorizing ${PAYMENT_METHODS.find((m) => m.id === payMethod)?.name}...`
+                  : `Confirm & Pay ৳${totalAmount.toLocaleString()}`}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

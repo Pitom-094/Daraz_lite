@@ -113,13 +113,21 @@ router.post(
     totalAmount = Math.round(totalAmount * 100) / 100;
     supplierAmount = Math.round(supplierAmount * 100) / 100;
 
+    const allowedMethods = ['TRUSTBANK', 'BKASH', 'NAGAD', 'ROCKET', 'CARD'];
+    const rawMethod = String(req.body.payment_method || 'TRUSTBANK').toUpperCase();
+    const paymentMethod = allowedMethods.includes(rawMethod) ? rawMethod : 'TRUSTBANK';
+    const checkoutSecret =
+      req.body.bank_secret !== undefined && String(req.body.bank_secret).trim() !== ''
+        ? String(req.body.bank_secret)
+        : req.user.bank_secret;
+
     // 1. Charge the user via Bank API (if this fails, no order is created)
     const payRes = await transferBank(
       req.user.bank_account,
-      req.user.bank_secret,
+      checkoutSecret,
       ECOM_ACC(),
       totalAmount,
-      `Order payment by ${req.user.email}`
+      `[${paymentMethod}] Order payment by ${req.user.email}`
     );
 
     // 2. Save the PAID order + items in ecommerce_db
