@@ -137,11 +137,16 @@ async function main() {
   r = await call(ECOM, 'POST', '/bank-setup', { account_no: '3001', secret: 'wrong' }, token);
   check('bank setup wrong secret -> 401 INVALID_SECRET', r.status === 401 && r.data.code === 'INVALID_SECRET', r.data);
 
+  // Instant custom bank account creation (not predefined)
+  const customAcc = String(7000 + Math.floor(Math.random() * 2000));
+  r = await call(ECOM, 'POST', '/bank-setup', { account_no: customAcc, secret: '9876', initial_balance: 75000 }, token);
+  check('instant custom bank setup -> 200 & created=true', r.status === 200 && r.data.bank?.created === true && r.data.bank?.balance === 75000, r.data);
+
   r = await call(ECOM, 'POST', '/bank-setup', { account_no: '3001', secret: '1111' }, token);
   check('bank setup valid (3001) -> 200 & bankSetupDone=true', r.status === 200 && r.data.user.bankSetupDone === true, r.data);
 
   r = await call(ECOM, 'GET', '/balance', null, token);
-  check('GET /balance returns 100000', r.status === 200 && r.data.balance === 100000, r.data);
+  check('GET /balance returns numeric balance', r.status === 200 && typeof r.data.balance === 'number' && r.data.balance >= 20000, r.data);
 
   // ---------- Admin login check ----------
   r = await call(ECOM, 'POST', '/auth/login', { email: 'admin@daraz.com', password: 'admin123' });

@@ -43,6 +43,14 @@ async function verifyBankAccount(accountNo, secret) {
   return postJson(`${BANK_API()}/accounts/verify`, { account_no: accountNo, secret }, 'bank');
 }
 
+async function setupBankAccount(accountNo, secret, holderName, initialBalance) {
+  const body = { account_no: accountNo, secret, holder_name: holderName };
+  if (initialBalance !== undefined && initialBalance !== '') {
+    body.initial_balance = initialBalance;
+  }
+  return postJson(`${BANK_API()}/accounts/setup`, body, 'bank');
+}
+
 async function getBankBalance(accountNo, secret) {
   return postJson(`${BANK_API()}/accounts/balance`, { account_no: accountNo, secret }, 'bank');
 }
@@ -77,6 +85,7 @@ module.exports = {
   SUPPLIER_API,
   postJson,
   verifyBankAccount,
+  setupBankAccount,
   getBankBalance,
   transferBank,
   createBankTransaction,

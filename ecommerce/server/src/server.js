@@ -1,4 +1,5 @@
 const path = require('path');
+const fs = require('fs');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
 const express = require('express');
@@ -13,11 +14,6 @@ const PORT = process.env.PORT || 4000;
 
 app.use(cors());
 app.use(express.json());
-
-// Root - simple info so the browser doesn't show 404
-app.get('/', (req, res) => {
-  res.json({ service: 'E-commerce API', health: '/api/health' });
-});
 
 // Health check - also tells us whether MySQL is reachable
 app.get('/api/health', async (req, res) => {
@@ -35,6 +31,15 @@ app.get('/api/health', async (req, res) => {
 app.use('/api', authRoutes);
 app.use('/api', catalogRoutes);
 app.use('/api', orderRoutes);
+
+// Serve built React UI (if built) so http://localhost:4000 also shows the website
+const clientDist = path.join(__dirname, '..', '..', 'client', 'dist');
+if (fs.existsSync(clientDist)) {
+  app.use(express.static(clientDist));
+  app.get(/^\/(?!api).*/, (req, res) => {
+    res.sendFile(path.join(clientDist, 'index.html'));
+  });
+}
 
 // 404 handler
 app.use((req, res) => {

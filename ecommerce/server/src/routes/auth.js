@@ -12,7 +12,7 @@ const jwt = require('jsonwebtoken');
 const pool = require('../db');
 const { HttpError, asyncHandler, requireFields, publicUser } = require('../utils');
 const { requireAuth } = require('../middleware/auth');
-const { verifyBankAccount } = require('../clients');
+const { setupBankAccount } = require('../clients');
 
 const router = express.Router();
 
@@ -97,8 +97,13 @@ router.post(
     const accountNo = String(req.body.account_no).trim();
     const secret = String(req.body.secret);
 
-    // Verify account_no + secret against the Bank service
-    const bankInfo = await verifyBankAccount(accountNo, secret);
+    // Verify existing account OR create this account_no + secret instantly in Bank
+    const bankInfo = await setupBankAccount(
+      accountNo,
+      secret,
+      req.user.name,
+      req.body.initial_balance
+    );
 
     await pool.query('UPDATE users SET bank_account = ?, bank_secret = ? WHERE id = ?', [
       bankInfo.account_no,
@@ -108,7 +113,9 @@ router.post(
 
     const [[updated]] = await pool.query('SELECT * FROM users WHERE id = ?', [req.user.id]);
     res.json({
-      message: 'Bank account linked successfully',
+      message: bankInfo.created
+        ? 'Bank account created and linked!'
+        : 'Existing bank account linked successfully!',
       user: publicUser(updated),
       bank: bankInfo,
     });

@@ -4,6 +4,7 @@
  * POST /api/accounts            open a new account
  * GET  /api/accounts            list all accounts (bank dashboard, no secrets)
  * POST /api/accounts/verify     check account_no + secret
+ * POST /api/accounts/setup      verify if exists, or create account_no + secret instantly
  * POST /api/accounts/balance    get balance (needs secret)
  * POST /api/accounts/statement  get own transaction history (needs secret)
  */
@@ -76,6 +77,55 @@ router.post(
       account_no: account.account_no,
       holder_name: account.holder_name,
       type: account.type,
+    });
+  })
+);
+
+// Verify account number + secret, OR create the account instantly if it does not exist yet.
+router.post(
+  '/setup',
+  asyncHandler(async (req, res) => {
+    requireFields(req.body, ['account_no', 'secret']);
+    const accountNo = String(req.body.account_no).trim();
+    const secret = String(req.body.secret);
+    const holderName = String(req.body.holder_name || `User ${accountNo}`).trim();
+    const initialBalance =
+      req.body.initial_balance === undefined || req.body.initial_balance === ''
+        ? 50000
+        : parseAmount(req.body.initial_balance, { allowZero: true });
+
+    if (secret.length < 4) {
+      throw new HttpError(400, 'VALIDATION_ERROR', 'Secret must be at least 4 characters');
+    }
+
+    const [rows] = await pool.query('SELECT * FROM accounts WHERE account_no = ?', [accountNo]);
+    if (rows[0]) {
+      if (rows[0].secret !== secret) {
+        throw new HttpError(401, 'INVALID_SECRET', 'Account already exists with a different secret');
+      }
+      return res.json({
+        valid: true,
+        created: false,
+        account_no: rows[0].account_no,
+        holder_name: rows[0].holder_name,
+        balance: rows[0].balance,
+        type: rows[0].type,
+      });
+    }
+
+    await pool.query(
+      'INSERT INTO accounts (account_no, holder_name, secret, balance, type) VALUES (?, ?, ?, ?, ?)',
+      [accountNo, holderName, secret, initialBalance, 'USER']
+    );
+    const [[created]] = await pool.query('SELECT * FROM accounts WHERE account_no = ?', [accountNo]);
+
+    res.status(201).json({
+      valid: true,
+      created: true,
+      account_no: created.account_no,
+      holder_name: created.holder_name,
+      balance: created.balance,
+      type: created.type,
     });
   })
 );

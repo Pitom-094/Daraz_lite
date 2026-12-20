@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Minus, Plus, ShoppingCart, CheckCircle2, AlertCircle, ArrowRight } from 'lucide-react';
+import { Minus, Plus, ShoppingCart, CheckCircle2, AlertCircle, ArrowRight, Star, Clock, Sparkles } from 'lucide-react';
 import api, { getErrorMessage } from '../api';
 import ProductVisual from '../components/ProductVisual';
+import { PRODUCT_META, COMING_SOON_PRODUCTS } from '../data/showcaseCatalog';
 
 export default function Products() {
   const [products, setProducts] = useState([]);
@@ -118,24 +119,45 @@ export default function Products() {
         <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-5">
           {products.map((p) => {
             const qty = quantities[p.id] || 0;
+            const meta = PRODUCT_META[p.sku] || {};
             return (
               <div
                 key={p.id}
-                className={`bg-white rounded-2xl border p-4 shadow-sm flex flex-col transition ${
-                  qty > 0 ? 'border-daraz ring-1 ring-daraz/30' : 'border-slate-200'
+                className={`group bg-white rounded-2xl border p-4 shadow-sm flex flex-col transition ${
+                  qty > 0 ? 'border-daraz ring-2 ring-daraz/25' : 'border-slate-200 hover:shadow-md'
                 }`}
               >
-                <ProductVisual sku={p.sku} className="h-40" />
+                <div className="relative">
+                  <ProductVisual sku={p.sku} className="h-44" badge="Buyable Now" />
+                  {meta.discount && (
+                    <span className="absolute top-2.5 right-2.5 bg-daraz text-white text-xs font-bold px-2 py-0.5 rounded-md shadow">
+                      {meta.discount}
+                    </span>
+                  )}
+                </div>
                 <div className="mt-4 flex-1">
-                  <div className="text-xs text-slate-400 font-mono">{p.sku}</div>
-                  <h2 className="font-bold text-lg text-slate-900">{p.name}</h2>
+                  <div className="flex items-center justify-between text-xs text-slate-400">
+                    <span className="font-mono">{p.sku}</span>
+                    <span className="inline-flex items-center gap-1 text-amber-500 font-semibold">
+                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                      {meta.rating || '4.8'} ({meta.reviews || 100})
+                    </span>
+                  </div>
+                  <h2 className="font-bold text-lg text-slate-900 mt-1">{p.name}</h2>
                   <p className="text-sm text-slate-500 mt-1">{p.description}</p>
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                  <span className="text-xl font-bold text-daraz">
-                    ৳{Number(p.price).toLocaleString()}
-                  </span>
+                  <div>
+                    <span className="text-xl font-extrabold text-daraz">
+                      ৳{Number(p.price).toLocaleString()}
+                    </span>
+                    {meta.originalPrice && (
+                      <div className="text-xs text-slate-400 line-through">
+                        ৳{Number(meta.originalPrice).toLocaleString()}
+                      </div>
+                    )}
+                  </div>
 
                   <div className="flex items-center gap-1.5">
                     <button
@@ -213,6 +235,37 @@ export default function Products() {
               {busy ? 'Processing Payment & Supply...' : 'Buy & Pay via Bank'}
             </button>
           </div>
+        </div>
+      </div>
+
+      {/* Upcoming / Coming Soon Showcase */}
+      <div className="mt-12 pt-8 border-t border-slate-200">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-daraz" />
+            <h2 className="text-xl font-bold text-slate-900">Upcoming Catalog (Coming Soon)</h2>
+          </div>
+          <span className="text-xs text-slate-500">Preview only — live checkout supports the 3 flagship items above</span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+          {COMING_SOON_PRODUCTS.slice(0, 6).map((item) => (
+            <div key={item.id} className="bg-white rounded-2xl border border-slate-200 p-3 opacity-85 flex flex-col">
+              <ProductVisual sku={item.sku} className="h-32" badge="Coming Soon" />
+              <div className="mt-2.5 flex-1">
+                <div className="font-semibold text-sm text-slate-900 line-clamp-1">{item.name}</div>
+                <div className="text-sm font-bold text-slate-600 mt-1">
+                  ৳{Number(item.price).toLocaleString()}
+                </div>
+              </div>
+              <button
+                disabled
+                className="mt-2.5 w-full inline-flex items-center justify-center gap-1 bg-slate-100 text-slate-400 text-xs font-medium py-1.5 rounded-lg cursor-not-allowed"
+              >
+                <Clock className="w-3 h-3" />
+                Coming Soon
+              </button>
+            </div>
+          ))}
         </div>
       </div>
     </div>

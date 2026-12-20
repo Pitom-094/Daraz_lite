@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Navbar from './components/Navbar';
+import Footer from './components/Footer';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import BankSetup from './pages/BankSetup';
@@ -42,14 +43,7 @@ export default function App() {
                   </Protected>
                 }
               />
-              <Route
-                path="/"
-                element={
-                  <Protected>
-                    <Home />
-                  </Protected>
-                }
-              />
+              <Route path="/" element={<Home />} />
               <Route
                 path="/products"
                 element={
@@ -85,6 +79,7 @@ export default function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </main>
+          <Footer />
         </div>
       </BrowserRouter>
     </AuthProvider>
