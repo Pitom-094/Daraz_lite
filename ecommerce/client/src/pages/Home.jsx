@@ -28,6 +28,7 @@ import {
 import api, { getErrorMessage } from '../api';
 import { useAuth } from '../context/AuthContext';
 import ProductVisual from '../components/ProductVisual';
+import ScrollReveal from '../components/ScrollReveal';
 import {
   HERO_SLIDES,
   CATEGORIES,
@@ -96,7 +97,7 @@ function ProductCard({ item }) {
         {isBuyable ? (
           <Link
             to="/products"
-            className="w-full inline-flex items-center justify-center gap-1.5 bg-slate-900 hover:bg-daraz text-white text-xs font-semibold py-2.5 rounded-xl transition-all duration-200 cursor-pointer shadow-sm"
+            className="btn-sheen w-full inline-flex items-center justify-center gap-1.5 bg-slate-900 hover:bg-daraz text-white text-xs font-semibold py-2.5 rounded-xl transition-all duration-200 cursor-pointer shadow-sm"
           >
             <ShoppingBag className="w-3.5 h-3.5" />
             <span>Buy Now</span>
@@ -248,15 +249,16 @@ export default function Home() {
         <div className="lg:col-span-7 relative rounded-3xl overflow-hidden shadow-xl shadow-slate-900/15 min-h-[340px] flex flex-col justify-between group">
           {slide.heroImage && (
             <img
+              key={`img-${slide.id}`}
               src={slide.heroImage}
               alt={slide.title}
-              className="absolute inset-0 w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105"
+              className="absolute inset-0 w-full h-full object-cover animate-ken-burns"
             />
           )}
-          <div className={`absolute inset-0 bg-gradient-to-r ${slide.gradient}`} />
+          <div className={`absolute inset-0 bg-gradient-to-r animate-aurora ${slide.gradient}`} />
 
-          <div className="relative z-10 p-8 sm:p-10 space-y-4 max-w-xl text-white">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] bg-white/15 backdrop-blur-md border border-white/25 px-3.5 py-1.5 rounded-full">
+          <div key={`txt-${slide.id}`} className="relative z-10 p-8 sm:p-10 space-y-4 max-w-xl text-white animate-fade-in-up">
+            <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em] bg-white/15 backdrop-blur-md border border-white/25 px-3.5 py-1.5 rounded-full">
               <Sparkles className="w-3.5 h-3.5 text-amber-300" />
               {slide.badge}
             </span>
@@ -271,7 +273,7 @@ export default function Home() {
           <div className="relative z-10 px-8 sm:px-10 pb-8 flex items-center justify-between gap-4">
             <Link
               to={user ? slide.ctaLink : '/login'}
-              className="inline-flex items-center gap-2 bg-gradient-to-r from-[#f85606] to-[#ff7b29] hover:from-[#d94602] hover:to-[#f85606] text-white font-bold text-sm px-6 py-3 rounded-full shadow-lg shadow-orange-600/35 transition-all hover:scale-[1.02]"
+              className="btn-sheen inline-flex items-center gap-2 bg-gradient-to-r from-[#f85606] to-[#ff7b29] hover:from-[#d94602] hover:to-[#f85606] text-white font-bold text-sm px-6 py-3 rounded-full shadow-lg shadow-orange-600/35 transition-all hover:scale-[1.03]"
             >
               <span>{user ? slide.ctaText : 'Start Shopping'}</span>
               <ArrowRight className="w-4 h-4" />
@@ -420,27 +422,54 @@ export default function Home() {
       </section>
 
       {/* Value Proposition Strip */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { Icon: ShieldCheck, title: '100% Authentic', sub: 'Verified Prime Supplier', color: 'text-emerald-600 bg-emerald-50 border-emerald-100' },
-          { Icon: Landmark, title: 'TrustBank API', sub: 'Idempotent atomic pay', color: 'text-blue-600 bg-blue-50 border-blue-100' },
-          { Icon: Truck, title: 'Auto Fulfillment', sub: 'Live supplier dispatch', color: 'text-daraz bg-orange-50 border-orange-100' },
-          { Icon: PackageCheck, title: 'Live Tracking', sub: 'Real-time order updates', color: 'text-violet-600 bg-violet-50 border-violet-100' },
-        ].map(({ Icon, title, sub, color }) => (
-          <div
-            key={title}
-            className="bg-white rounded-2xl border border-slate-200/70 px-4 py-3.5 flex items-center gap-3.5 card-elevated"
-          >
-            <div className={`w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 ${color}`}>
-              <Icon className="w-5 h-5" />
+      <ScrollReveal>
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {[
+            { Icon: ShieldCheck, title: '100% Authentic', sub: 'Verified Prime Supplier', color: 'text-emerald-600 bg-emerald-50 border-emerald-100' },
+            { Icon: Landmark, title: 'TrustBank API', sub: 'Idempotent atomic pay', color: 'text-blue-600 bg-blue-50 border-blue-100' },
+            { Icon: Truck, title: 'Auto Fulfillment', sub: 'Live supplier dispatch', color: 'text-daraz bg-orange-50 border-orange-100' },
+            { Icon: PackageCheck, title: 'Live Tracking', sub: 'Real-time order updates', color: 'text-violet-600 bg-violet-50 border-violet-100' },
+          ].map(({ Icon, title, sub, color }) => (
+            <div
+              key={title}
+              className="bg-white rounded-2xl border border-slate-200/70 px-4 py-3.5 flex items-center gap-3.5 card-elevated hover:-translate-y-0.5"
+            >
+              <div className={`w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 ${color}`}>
+                <Icon className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="font-bold text-xs sm:text-sm text-slate-900">{title}</div>
+                <div className="text-[11px] text-slate-500">{sub}</div>
+              </div>
             </div>
-            <div>
-              <div className="font-bold text-xs sm:text-sm text-slate-900">{title}</div>
-              <div className="text-[11px] text-slate-500">{sub}</div>
-            </div>
-          </div>
-        ))}
-      </section>
+          ))}
+        </section>
+      </ScrollReveal>
+
+      {/* Infinite Ecosystem Marquee Ticker */}
+      <div className="overflow-hidden rounded-2xl bg-slate-950 text-slate-200 py-2.5 border border-slate-800 shadow-sm">
+        <div className="animate-marquee flex items-center gap-10 text-xs font-semibold tracking-wide whitespace-nowrap">
+          {[
+            'INSTANT TRUSTBANK TRANSFERS',
+            'bKash · NAGAD · ROCKET OTP CHECKOUT',
+            'VERIFIED PRIME SUPPLIER CO.',
+            'IDEMPOTENT ZERO DOUBLE-CHARGE',
+            'MULTI-CORE CLUSTER BACKEND',
+            'REAL-TIME ORDER FULFILLMENT',
+            'INSTANT TRUSTBANK TRANSFERS',
+            'bKash · NAGAD · ROCKET OTP CHECKOUT',
+            'VERIFIED PRIME SUPPLIER CO.',
+            'IDEMPOTENT ZERO DOUBLE-CHARGE',
+            'MULTI-CORE CLUSTER BACKEND',
+            'REAL-TIME ORDER FULFILLMENT',
+          ].map((text, idx) => (
+            <span key={idx} className="inline-flex items-center gap-2.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-daraz" />
+              {text}
+            </span>
+          ))}
+        </div>
+      </div>
 
       {/* Mobile / Quick Category Pills */}
       <section className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
@@ -501,12 +530,13 @@ export default function Home() {
       ) : (
         <>
           {/* Section 1: Flagship Live Collection */}
+          <ScrollReveal>
           <section className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 card-elevated relative overflow-hidden">
             <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-bl from-orange-100/60 via-transparent to-transparent pointer-events-none" />
             <div className="relative flex flex-wrap items-end justify-between gap-4 mb-6">
               <div>
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-daraz mb-1">
-                  <Sparkles className="w-3.5 h-3.5" />
+                <div className="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.12em] text-emerald-600 mb-1">
+                  <span className="live-dot text-emerald-500" />
                   Live Checkout Enabled · 3 Exclusive Products
                 </div>
                 <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
@@ -515,7 +545,7 @@ export default function Home() {
               </div>
               <Link
                 to="/products"
-                className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold bg-daraz hover:bg-daraz-dark text-white px-5 py-2.5 rounded-full transition shadow-md shadow-orange-500/20"
+                className="btn-sheen inline-flex items-center gap-2 text-xs sm:text-sm font-bold bg-daraz hover:bg-daraz-dark text-white px-5 py-2.5 rounded-full transition shadow-md shadow-orange-500/20"
               >
                 <span>Open Cart &amp; Checkout</span>
                 <ArrowRight className="w-4 h-4" />
@@ -523,18 +553,22 @@ export default function Home() {
             </div>
 
             <div className="relative grid grid-cols-1 sm:grid-cols-3 gap-6">
-              {buyableProducts.map((item) => (
-                <ProductCard key={item.id} item={item} />
+              {buyableProducts.map((item, idx) => (
+                <ScrollReveal key={item.id} delay={idx * 90}>
+                  <ProductCard item={item} />
+                </ScrollReveal>
               ))}
             </div>
           </section>
+          </ScrollReveal>
 
           {/* Section 2: Flash Sale */}
+          <ScrollReveal>
           <section className="space-y-5">
-            <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-slate-800 text-white rounded-2xl px-6 py-4 flex flex-wrap items-center justify-between gap-4 shadow-lg shadow-slate-900/15">
+            <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-slate-800 animate-aurora text-white rounded-2xl px-6 py-4 flex flex-wrap items-center justify-between gap-4 shadow-lg shadow-slate-900/15">
               <div className="flex flex-wrap items-center gap-4">
                 <span className="flex items-center gap-2 text-lg sm:text-xl font-extrabold tracking-tight">
-                  <span className="w-8 h-8 rounded-xl bg-daraz flex items-center justify-center">
+                  <span className="w-8 h-8 rounded-xl bg-daraz flex items-center justify-center animate-float-slow">
                     <Zap className="w-4 h-4 fill-white text-white" />
                   </span>
                   Flash Sale
@@ -545,25 +579,29 @@ export default function Home() {
                   <span className="text-daraz">:</span>
                   <span className="bg-white/10 border border-white/15 px-2.5 py-1.5 rounded-lg">{mins}</span>
                   <span className="text-daraz">:</span>
-                  <span className="bg-white/10 border border-white/15 px-2.5 py-1.5 rounded-lg">{secs}</span>
+                  <span key={secs} className="bg-white/10 border border-white/15 px-2.5 py-1.5 rounded-lg animate-tick inline-block">{secs}</span>
                 </div>
               </div>
               <Link
                 to="/products"
-                className="text-xs font-bold bg-white text-slate-900 hover:bg-daraz hover:text-white px-4 py-2 rounded-full transition"
+                className="btn-sheen text-xs font-bold bg-white text-slate-900 hover:bg-daraz hover:text-white px-4 py-2 rounded-full transition"
               >
                 Shop All Deals
               </Link>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-              {flashItems.map((item) => (
-                <ProductCard key={item.id} item={item} />
+              {flashItems.map((item, idx) => (
+                <ScrollReveal key={item.id} delay={idx * 65}>
+                  <ProductCard item={item} />
+                </ScrollReveal>
               ))}
             </div>
           </section>
+          </ScrollReveal>
 
           {/* Section 3: DarazMall */}
+          <ScrollReveal>
           <section className="space-y-5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -580,13 +618,17 @@ export default function Home() {
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-              {mallItems.map((item) => (
-                <ProductCard key={item.id} item={item} />
+              {mallItems.map((item, idx) => (
+                <ScrollReveal key={item.id} delay={idx * 55}>
+                  <ProductCard item={item} />
+                </ScrollReveal>
               ))}
             </div>
           </section>
+          </ScrollReveal>
 
           {/* Section 4: Just For You */}
+          <ScrollReveal>
           <section className="space-y-5">
             <div className="flex items-end justify-between">
               <div>
@@ -596,11 +638,14 @@ export default function Home() {
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-              {justForYouItems.map((item) => (
-                <ProductCard key={item.id} item={item} />
+              {justForYouItems.map((item, idx) => (
+                <ScrollReveal key={item.id} delay={idx * 55}>
+                  <ProductCard item={item} />
+                </ScrollReveal>
               ))}
             </div>
           </section>
+          </ScrollReveal>
         </>
       )}
     </div>

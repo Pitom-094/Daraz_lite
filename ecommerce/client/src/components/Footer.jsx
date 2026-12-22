@@ -78,7 +78,7 @@ export default function Footer() {
 
       <div className="border-t border-slate-800/80 py-5 px-4">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-          <span>© 2026 Daraz Lite · CSE-446 Web Engineering Lab 5</span>
+          <span>© 2026 Daraz Lite · Pitom Ghosh</span>
           <span>Powered by Node.js Cluster, MySQL 8 &amp; React</span>
         </div>
       </div>

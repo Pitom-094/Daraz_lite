@@ -294,7 +294,7 @@ export default function Products() {
               type="button"
               onClick={openCheckoutModal}
               disabled={selectedItems.length === 0 || busy}
-              className="mt-5 w-full bg-daraz hover:bg-daraz-dark text-white font-semibold py-3 rounded-xl transition disabled:opacity-50 cursor-pointer"
+              className="btn-sheen mt-5 w-full bg-daraz hover:bg-daraz-dark text-white font-semibold py-3 rounded-xl transition disabled:opacity-50 cursor-pointer shadow-md shadow-orange-500/20"
             >
               Proceed to Pay
             </button>
@@ -334,8 +334,8 @@ export default function Products() {
       </div>
       {/* Realistic Payment Gateway Modal (Mobile + PIN + OTP) */}
       {showPayModal && (
-        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="animate-modal-pop bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
               <div>
                 <div className="text-[11px] uppercase tracking-wider text-slate-400">
@@ -441,7 +441,7 @@ export default function Products() {
 
                 <button
                   type="submit"
-                  className="w-full bg-daraz hover:bg-daraz-dark text-white font-bold py-3 rounded-xl transition cursor-pointer shadow-sm"
+                  className="btn-sheen w-full bg-daraz hover:bg-daraz-dark text-white font-bold py-3 rounded-xl transition cursor-pointer shadow-md shadow-orange-500/20"
                 >
                   Send OTP to Mobile
                 </button>
@@ -497,7 +497,7 @@ export default function Products() {
                   <button
                     type="submit"
                     disabled={busy}
-                    className="flex-1 bg-daraz hover:bg-daraz-dark text-white font-bold py-3 rounded-xl transition disabled:opacity-60 cursor-pointer shadow-sm"
+                    className="btn-sheen flex-1 bg-daraz hover:bg-daraz-dark text-white font-bold py-3 rounded-xl transition disabled:opacity-60 cursor-pointer shadow-md shadow-orange-500/20"
                   >
                     {busy
                       ? `Authorizing ${PAYMENT_METHODS.find((m) => m.id === payMethod)?.name}...`

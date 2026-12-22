@@ -40,7 +40,7 @@ function OrderProgress({ status }) {
               </span>
             </div>
             {idx < steps.length - 1 && (
-              <div className={`flex-1 h-0.5 mx-2 rounded-full ${step > id ? 'bg-emerald-400' : 'bg-slate-200'}`} />
+              <div className={`flex-1 h-1 mx-2 rounded-full ${step > id ? 'animate-progress-flow' : 'bg-slate-200'}`} />
             )}
           </div>
         );

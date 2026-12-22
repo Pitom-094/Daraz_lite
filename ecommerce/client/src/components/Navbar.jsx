@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   ShoppingBag,
@@ -16,7 +16,18 @@ import { useAuth } from '../context/AuthContext';
 export default function Navbar() {
   const { user, logout } = useAuth();
   const [query, setQuery] = useState('');
+  const [scrollPct, setScrollPct] = useState(0);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const onScroll = () => {
+      const h = document.documentElement;
+      const max = h.scrollHeight - h.clientHeight;
+      setScrollPct(max > 0 ? Math.min(100, (h.scrollTop / max) * 100) : 0);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   function handleLogout() {
     logout();
@@ -71,7 +82,12 @@ export default function Navbar() {
       </div>
 
       {/* Main frosted glass navbar */}
-      <div className="bg-white/90 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_2px_16px_-6px_rgba(15,23,42,0.08)]">
+      <div className="relative bg-white/90 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_2px_16px_-6px_rgba(15,23,42,0.08)]">
+        {/* Top scroll progress bar */}
+        <div
+          className="absolute bottom-0 left-0 h-[2.5px] bg-gradient-to-r from-[#f85606] via-amber-400 to-emerald-500 transition-[width] duration-100 ease-out"
+          style={{ width: `${scrollPct}%` }}
+        />
         <div className="max-w-7xl mx-auto px-4 h-[68px] flex items-center justify-between gap-4">
           {/* Brand */}
           <Link to="/" className="flex items-center gap-2.5 shrink-0 group">
@@ -166,7 +182,7 @@ export default function Navbar() {
                 </Link>
                 <Link
                   to="/register"
-                  className="text-sm font-semibold bg-gradient-to-r from-[#f85606] to-[#ff7b29] hover:from-[#d94602] hover:to-[#f85606] text-white px-5 py-2 rounded-full shadow-md shadow-orange-500/25 transition-all"
+                  className="btn-sheen text-sm font-semibold bg-gradient-to-r from-[#f85606] to-[#ff7b29] hover:from-[#d94602] hover:to-[#f85606] text-white px-5 py-2 rounded-full shadow-md shadow-orange-500/25 transition-all"
                 >
                   Get Started
                 </Link>
