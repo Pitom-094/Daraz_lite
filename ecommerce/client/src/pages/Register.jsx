@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { UserPlus, ShoppingBag } from 'lucide-react';
+import { UserPlus, ShoppingBag, CheckCircle2 } from 'lucide-react';
 import api, { getErrorMessage } from '../api';
 import { useAuth } from '../context/AuthContext';
 
@@ -29,75 +29,119 @@ export default function Register() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-sm border border-slate-200 p-8">
-        <div className="flex items-center gap-2 text-daraz mb-2">
-          <ShoppingBag className="w-6 h-6" />
-          <span className="font-bold text-lg">Daraz Lite</span>
+    <div className="min-h-[calc(100vh-8rem)] flex items-center justify-center p-4 sm:p-8 animate-fade-in-up">
+      <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 bg-white rounded-3xl shadow-xl shadow-slate-900/10 border border-slate-200/80 overflow-hidden">
+        {/* Left Visual Panel */}
+        <div className="hidden md:flex flex-col justify-between p-10 bg-gradient-to-br from-[#f85606] via-[#d94602] to-slate-950 text-white relative overflow-hidden">
+          <div className="absolute -left-10 -bottom-10 w-56 h-56 rounded-full bg-amber-400/20 blur-2xl" />
+          <div className="relative z-10 flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-xl bg-white/15 backdrop-blur-sm flex items-center justify-center">
+              <ShoppingBag className="w-5 h-5" />
+            </div>
+            <span className="font-extrabold text-xl tracking-tight">Daraz Lite</span>
+          </div>
+
+          <div className="relative z-10 space-y-4">
+            <h2 className="text-3xl font-extrabold leading-tight tracking-tight">
+              Get started in under a minute.
+            </h2>
+            <p className="text-sm text-white/85 leading-relaxed">
+              Create your account and link any bank account number &amp; PIN instantly — no
+              predefined account required.
+            </p>
+            <ul className="space-y-2.5 text-xs text-white/90 pt-2">
+              <li className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-amber-300 shrink-0" />
+                Instant TrustBank account creation
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-amber-300 shrink-0" />
+                Secure Mobile + PIN + OTP checkout
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-amber-300 shrink-0" />
+                Real-time supplier order tracking
+              </li>
+            </ul>
+          </div>
+
+          <div className="relative z-10 text-[11px] text-white/70">
+            Free instant signup · No hidden fees
+          </div>
         </div>
-        <h1 className="text-2xl font-bold text-slate-900">Create account</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          After registering, you&apos;ll link your bank account once.
-        </p>
 
-        {error && (
-          <div className="mt-4 bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-2.5 rounded-lg">
-            {error}
-          </div>
-        )}
+        {/* Right Form Panel */}
+        <div className="p-8 sm:p-10 flex flex-col justify-center">
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Create account</h1>
+          <p className="text-sm text-slate-500 mt-1">
+            After registering, you&apos;ll set up your bank account once.
+          </p>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Full Name</label>
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Rahim Uddin"
-              className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-daraz/40 focus:border-daraz"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Email</label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="rahim@example.com"
-              className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-daraz/40 focus:border-daraz"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Password</label>
-            <input
-              type="password"
-              required
-              minLength={4}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="At least 4 characters"
-              className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-daraz/40 focus:border-daraz"
-            />
-          </div>
+          {error && (
+            <div className="mt-5 bg-red-50 border border-red-200 text-red-700 text-xs font-medium px-4 py-3 rounded-xl">
+              {error}
+            </div>
+          )}
 
-          <button
-            type="submit"
-            disabled={busy}
-            className="w-full flex items-center justify-center gap-2 bg-daraz hover:bg-daraz-dark text-white font-semibold py-2.5 rounded-lg transition disabled:opacity-60 cursor-pointer"
-          >
-            <UserPlus className="w-4 h-4" />
-            <span>{busy ? 'Creating account...' : 'Register'}</span>
-          </button>
-        </form>
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                Full Name
+              </label>
+              <input
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Rahim Uddin"
+                className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-4 focus:ring-daraz/10 focus:border-daraz transition text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                Email Address
+              </label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="rahim@example.com"
+                className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-4 focus:ring-daraz/10 focus:border-daraz transition text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                Password
+              </label>
+              <input
+                type="password"
+                required
+                minLength={4}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="At least 4 characters"
+                className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-4 focus:ring-daraz/10 focus:border-daraz transition text-sm"
+              />
+            </div>
 
-        <p className="text-sm text-slate-600 text-center mt-6">
-          Already have an account?{' '}
-          <Link to="/login" className="text-daraz font-semibold hover:underline">
-            Sign in
-          </Link>
-        </p>
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-[#f85606] to-[#ff7b29] hover:from-[#d94602] hover:to-[#f85606] text-white font-bold py-3 rounded-xl transition-all shadow-md shadow-orange-500/20 disabled:opacity-60 cursor-pointer"
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>{busy ? 'Creating account...' : 'Create Account'}</span>
+            </button>
+          </form>
+
+          <p className="text-sm text-slate-500 text-center mt-6">
+            Already have an account?{' '}
+            <Link to="/login" className="text-daraz font-bold hover:underline">
+              Sign in
+            </Link>
+          </p>
+        </div>
       </div>
     </div>
   );

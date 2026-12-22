@@ -39,11 +39,12 @@ export default function ProductVisual({ sku, className = 'h-44', badge }) {
   const cfg = STYLES[sku] || { bg: 'from-slate-500 to-slate-700', Icon: Package, tag: 'Item' };
   const Icon = cfg.Icon;
   const label = badge || cfg.tag;
+  const isLive = label.toLowerCase().includes('buy') || label.toLowerCase().includes('stock');
   const photoUrl = PRODUCT_PHOTOS[sku];
 
   return (
     <div
-      className={`relative w-full ${className} rounded-xl bg-gradient-to-br ${cfg.bg} flex items-center justify-center text-white overflow-hidden`}
+      className={`relative w-full ${className} rounded-2xl bg-gradient-to-br ${cfg.bg} flex items-center justify-center text-white overflow-hidden`}
     >
       {photoUrl && !imgFailed ? (
         <img
@@ -51,7 +52,7 @@ export default function ProductVisual({ sku, className = 'h-44', badge }) {
           alt={sku}
           loading="lazy"
           onError={() => setImgFailed(true)}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+          className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-500 ease-out"
         />
       ) : (
         <>
@@ -61,8 +62,15 @@ export default function ProductVisual({ sku, className = 'h-44', badge }) {
         </>
       )}
 
-      <div className="absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-black/15 pointer-events-none" />
-      <span className="absolute top-2.5 left-2.5 text-[10px] uppercase tracking-wider font-bold bg-black/55 backdrop-blur-sm text-white px-2.5 py-0.5 rounded-full shadow-sm">
+      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/30 via-transparent to-slate-950/15 pointer-events-none" />
+      <span
+        className={`absolute top-2.5 left-2.5 text-[10px] uppercase tracking-wider font-bold backdrop-blur-md px-2.5 py-1 rounded-full shadow-sm inline-flex items-center gap-1.5 ${
+          isLive
+            ? 'bg-emerald-500/90 text-white'
+            : 'bg-slate-950/60 text-white/90'
+        }`}
+      >
+        {isLive && <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />}
         {label}
       </span>
     </div>

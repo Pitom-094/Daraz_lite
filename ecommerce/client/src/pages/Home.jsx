@@ -49,35 +49,39 @@ const CAT_ICONS = {
 function ProductCard({ item }) {
   const isBuyable = !item.comingSoon;
   return (
-    <div className="group bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 flex flex-col">
+    <div className="group bg-white rounded-2xl border border-slate-200/70 p-3 card-elevated hover:-translate-y-1 transition-all duration-300 flex flex-col">
       <div className="relative">
         <ProductVisual
           sku={item.sku}
-          className="h-40"
-          badge={isBuyable ? 'Buyable Now' : 'Coming Soon'}
+          className="h-44"
+          badge={isBuyable ? 'In Stock' : 'Coming Soon'}
         />
         {item.discount && (
-          <span className="absolute top-2.5 right-2.5 bg-daraz text-white text-[11px] font-bold px-2 py-0.5 rounded-md shadow">
+          <span className="absolute top-2.5 right-2.5 bg-gradient-to-r from-[#f85606] to-[#ff7b29] text-white text-[10px] font-extrabold px-2 py-1 rounded-full shadow-md">
             {item.discount}
           </span>
         )}
       </div>
 
-      <div className="mt-3 flex-1 flex flex-col">
-        <h3 className="font-semibold text-sm sm:text-base text-slate-900 line-clamp-1">
+      <div className="mt-3.5 px-1 flex-1 flex flex-col">
+        <h3 className="font-bold text-sm text-slate-900 line-clamp-1 group-hover:text-daraz transition-colors">
           {item.name}
         </h3>
-        <p className="text-xs text-slate-500 mt-1 line-clamp-2 flex-1">{item.description}</p>
+        <p className="text-[11.5px] text-slate-500 mt-1 line-clamp-2 leading-relaxed flex-1">
+          {item.description}
+        </p>
 
-        <div className="mt-2.5 flex items-center gap-1.5 text-xs text-amber-500">
+        <div className="mt-3 flex items-center gap-1 text-[11px]">
           <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-          <span className="font-semibold text-slate-700">{item.rating || '4.8'}</span>
+          <span className="font-bold text-slate-800">{item.rating || '4.8'}</span>
           <span className="text-slate-400">({item.reviews || 120})</span>
-          {item.sold && <span className="text-slate-400 ml-auto">{item.sold}</span>}
+          {item.sold && (
+            <span className="text-slate-400 ml-auto font-medium">{item.sold}</span>
+          )}
         </div>
 
         <div className="mt-2 flex items-baseline gap-2">
-          <span className="text-lg font-extrabold text-daraz">
+          <span className="text-lg font-extrabold tracking-tight text-slate-900">
             ৳{Number(item.price).toLocaleString()}
           </span>
           {item.originalPrice && (
@@ -88,11 +92,11 @@ function ProductCard({ item }) {
         </div>
       </div>
 
-      <div className="mt-3 pt-2.5 border-t border-slate-100">
+      <div className="mt-3 px-1 pb-0.5">
         {isBuyable ? (
           <Link
             to="/products"
-            className="w-full inline-flex items-center justify-center gap-1.5 bg-daraz hover:bg-daraz-dark text-white text-xs sm:text-sm font-semibold py-2 rounded-xl transition cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-1.5 bg-slate-900 hover:bg-daraz text-white text-xs font-semibold py-2.5 rounded-xl transition-all duration-200 cursor-pointer shadow-sm"
           >
             <ShoppingBag className="w-3.5 h-3.5" />
             <span>Buy Now</span>
@@ -101,7 +105,7 @@ function ProductCard({ item }) {
           <button
             type="button"
             disabled
-            className="w-full inline-flex items-center justify-center gap-1.5 bg-slate-100 text-slate-400 text-xs sm:text-sm font-medium py-2 rounded-xl cursor-not-allowed"
+            className="w-full inline-flex items-center justify-center gap-1.5 bg-slate-100 text-slate-400 text-xs font-semibold py-2.5 rounded-xl cursor-not-allowed"
           >
             <Clock className="w-3.5 h-3.5" />
             <span>Coming Soon</span>
@@ -144,13 +148,11 @@ export default function Home() {
     if (user?.bankSetupDone) loadBalance();
   }, [user]);
 
-  // Hero carousel auto-advance
   useEffect(() => {
-    const t = setInterval(() => setSlideIdx((i) => (i + 1) % HERO_SLIDES.length), 5000);
+    const t = setInterval(() => setSlideIdx((i) => (i + 1) % HERO_SLIDES.length), 5500);
     return () => clearInterval(t);
   }, []);
 
-  // Flash sale ticking countdown
   useEffect(() => {
     const t = setInterval(() => setCountdown((s) => (s > 0 ? s - 1 : 5 * 3600)), 1000);
     return () => clearInterval(t);
@@ -212,12 +214,15 @@ export default function Home() {
   const isFiltering = activeCat !== 'all' || Boolean(searchQuery);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-6 space-y-8">
-      {/* Top Hero Row: Categories Sidebar + Banner Carousel + Account/Balance Card */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Left Category Menu */}
-        <aside className="hidden lg:flex lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-2.5 flex-col justify-between shadow-sm">
-          <div className="space-y-0.5">
+    <div className="max-w-7xl mx-auto px-4 py-6 space-y-10 animate-fade-in-up">
+      {/* Editorial Hero Row */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Left Category Rail */}
+        <aside className="hidden lg:flex lg:col-span-2 bg-white rounded-3xl border border-slate-200/80 p-3 flex-col justify-between card-elevated">
+          <div className="space-y-1">
+            <div className="px-3 pt-1 pb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+              Categories
+            </div>
             {CATEGORIES.map((cat) => {
               const Icon = CAT_ICONS[cat.key] || LayoutGrid;
               const active = activeCat === cat.key;
@@ -225,10 +230,10 @@ export default function Home() {
                 <button
                   key={cat.id}
                   onClick={() => setActiveCat(cat.key)}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                     active
-                      ? 'bg-daraz-light text-daraz font-semibold'
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                      ? 'bg-slate-900 text-white shadow-sm'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
@@ -239,46 +244,50 @@ export default function Home() {
           </div>
         </aside>
 
-        {/* Center Hero Carousel */}
-        <div
-          className={`lg:col-span-7 relative rounded-2xl bg-gradient-to-br ${slide.gradient} text-white p-7 sm:p-9 shadow-md overflow-hidden flex flex-col justify-between min-h-[290px] transition-all duration-500`}
-        >
-          <div className="absolute -right-12 -top-12 w-56 h-56 rounded-full bg-white/10 pointer-events-none" />
-          <div className="absolute right-12 -bottom-16 w-44 h-44 rounded-full bg-black/10 pointer-events-none" />
+        {/* Center Full-Bleed Photographic Hero Carousel */}
+        <div className="lg:col-span-7 relative rounded-3xl overflow-hidden shadow-xl shadow-slate-900/15 min-h-[340px] flex flex-col justify-between group">
+          {slide.heroImage && (
+            <img
+              src={slide.heroImage}
+              alt={slide.title}
+              className="absolute inset-0 w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105"
+            />
+          )}
+          <div className={`absolute inset-0 bg-gradient-to-r ${slide.gradient}`} />
 
-          <div className="relative z-10 space-y-3 max-w-lg">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider bg-black/25 px-3 py-1 rounded-full">
-              <Sparkles className="w-3.5 h-3.5 text-amber-200" />
+          <div className="relative z-10 p-8 sm:p-10 space-y-4 max-w-xl text-white">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] bg-white/15 backdrop-blur-md border border-white/25 px-3.5 py-1.5 rounded-full">
+              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
               {slide.badge}
             </span>
-            <h1 className="text-2xl sm:text-4xl font-extrabold leading-tight">
+            <h1 className="text-3xl sm:text-[40px] font-extrabold leading-[1.12] tracking-tight drop-shadow-sm">
               {slide.title}
             </h1>
-            <p className="text-white/90 text-xs sm:text-sm leading-relaxed">
+            <p className="text-white/85 text-sm leading-relaxed max-w-md">
               {slide.subtitle}
             </p>
           </div>
 
-          <div className="relative z-10 pt-5 flex items-center justify-between">
+          <div className="relative z-10 px-8 sm:px-10 pb-8 flex items-center justify-between gap-4">
             <Link
               to={user ? slide.ctaLink : '/login'}
-              className="inline-flex items-center gap-2 bg-white text-daraz font-bold text-sm px-5 py-2.5 rounded-xl hover:bg-orange-50 shadow transition"
+              className="inline-flex items-center gap-2 bg-gradient-to-r from-[#f85606] to-[#ff7b29] hover:from-[#d94602] hover:to-[#f85606] text-white font-bold text-sm px-6 py-3 rounded-full shadow-lg shadow-orange-600/35 transition-all hover:scale-[1.02]"
             >
-              <span>{user ? slide.ctaText : 'Login to Shop'}</span>
+              <span>{user ? slide.ctaText : 'Start Shopping'}</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
 
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setSlideIdx((i) => (i - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)}
-                className="w-8 h-8 rounded-full bg-black/25 hover:bg-black/40 flex items-center justify-center cursor-pointer"
+                className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/20 text-white flex items-center justify-center cursor-pointer transition"
                 aria-label="Previous slide"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <button
                 onClick={() => setSlideIdx((i) => (i + 1) % HERO_SLIDES.length)}
-                className="w-8 h-8 rounded-full bg-black/25 hover:bg-black/40 flex items-center justify-center cursor-pointer"
+                className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/20 text-white flex items-center justify-center cursor-pointer transition"
                 aria-label="Next slide"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -286,14 +295,13 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Dots */}
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5">
+          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
             {HERO_SLIDES.map((s, idx) => (
               <button
                 key={s.id}
                 onClick={() => setSlideIdx(idx)}
                 className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                  idx === slideIdx ? 'w-6 bg-white' : 'w-2 bg-white/40'
+                  idx === slideIdx ? 'w-7 bg-white' : 'w-2 bg-white/40 hover:bg-white/60'
                 }`}
                 aria-label={`Slide ${idx + 1}`}
               />
@@ -301,19 +309,19 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Right Wallet / Account Widget */}
-        <div className="lg:col-span-3 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+        {/* Right Executive Wallet / Account Card */}
+        <div className="lg:col-span-3 bg-white rounded-3xl border border-slate-200/80 p-6 card-elevated flex flex-col justify-between">
           {user ? (
             <>
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-daraz bg-daraz-light px-2.5 py-1 rounded-full">
-                    {user.role === 'ADMIN' ? 'Admin' : 'Member Wallet'}
+                  <span className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-daraz bg-daraz-light px-3 py-1 rounded-full">
+                    {user.role === 'ADMIN' ? 'Admin Console' : 'Member Wallet'}
                   </span>
                   {user.bankSetupDone && (
                     <button
                       onClick={loadBalance}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-daraz hover:bg-slate-100 cursor-pointer"
+                      className="p-1.5 rounded-xl text-slate-400 hover:text-daraz hover:bg-slate-100 cursor-pointer transition"
                       title="Refresh balance"
                     >
                       <RefreshCw className={`w-4 h-4 ${loadingBal ? 'animate-spin' : ''}`} />
@@ -321,18 +329,21 @@ export default function Home() {
                   )}
                 </div>
 
-                <div className="mt-4">
-                  <div className="text-xs text-slate-500">Signed in as</div>
-                  <div className="font-bold text-slate-900 truncate">{user.name}</div>
+                <div className="mt-5">
+                  <div className="text-xs text-slate-400 font-medium">Welcome back,</div>
+                  <div className="font-extrabold text-lg text-slate-900 truncate mt-0.5">
+                    {user.name}
+                  </div>
                 </div>
 
                 {user.bankSetupDone ? (
-                  <div className="mt-4 p-3.5 rounded-xl bg-gradient-to-br from-slate-900 to-slate-800 text-white">
-                    <div className="flex items-center gap-1.5 text-xs text-slate-300">
+                  <div className="mt-4 p-4 rounded-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 text-white shadow-lg shadow-slate-900/20 relative overflow-hidden">
+                    <div className="absolute -right-6 -top-6 w-20 h-20 rounded-full bg-daraz/25 blur-xl" />
+                    <div className="flex items-center gap-1.5 text-[11px] text-slate-300 font-medium">
                       <Wallet className="w-3.5 h-3.5 text-amber-400" />
                       <span>TrustBank Balance</span>
                     </div>
-                    <div className="text-2xl font-extrabold mt-1">
+                    <div className="text-2xl font-extrabold tracking-tight mt-1.5">
                       {balance
                         ? `৳${Number(balance.balance).toLocaleString()}`
                         : loadingBal
@@ -340,57 +351,67 @@ export default function Home() {
                         : balError || 'Offline'}
                     </div>
                     {balance && (
-                      <div className="text-[11px] text-slate-400 mt-0.5">
-                        Acc #{balance.account_no}
+                      <div className="text-[11px] text-slate-400 font-mono mt-1">
+                        ACC •••• {String(balance.account_no).slice(-4)}
                       </div>
                     )}
                   </div>
                 ) : (
-                  <div className="mt-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
-                    Link your bank account once to start placing orders.
+                  <div className="mt-4 p-4 rounded-2xl bg-amber-50 border border-amber-200/80 text-xs text-amber-900 leading-relaxed">
+                    Complete your instant bank setup once to unlock live checkout.
                   </div>
                 )}
               </div>
 
-              <div className="mt-4 grid grid-cols-2 gap-2">
+              <div className="mt-5 grid grid-cols-2 gap-2.5">
                 <Link
                   to={user.bankSetupDone ? '/products' : '/bank-setup'}
-                  className="text-center text-xs font-semibold bg-daraz text-white py-2 rounded-xl hover:bg-daraz-dark transition"
+                  className="text-center text-xs font-bold bg-daraz text-white py-2.5 rounded-xl hover:bg-daraz-dark transition shadow-sm"
                 >
                   {user.bankSetupDone ? 'Buy Now' : 'Link Bank'}
                 </Link>
                 <Link
                   to="/orders"
-                  className="text-center text-xs font-semibold bg-slate-100 text-slate-700 py-2 rounded-xl hover:bg-slate-200 transition"
+                  className="text-center text-xs font-bold bg-slate-100 text-slate-700 py-2.5 rounded-xl hover:bg-slate-200 transition"
                 >
-                  My Orders
+                  Track Orders
                 </Link>
               </div>
             </>
           ) : (
             <>
               <div>
-                <div className="w-10 h-10 rounded-xl bg-daraz-light text-daraz flex items-center justify-center mb-3">
-                  <Wallet className="w-5 h-5" />
+                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-100 to-amber-50 text-daraz flex items-center justify-center mb-4">
+                  <Wallet className="w-6 h-6" />
                 </div>
-                <h3 className="font-bold text-slate-900">Welcome to Daraz Lite</h3>
-                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                  Log in or register, link a demo bank account (e.g. <code>3001</code> /{' '}
-                  <code>1111</code>), and buy our 3 live products.
+                <h3 className="font-extrabold text-lg text-slate-900">Your Smart Wallet</h3>
+                <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
+                  Create an account, link any custom bank number &amp; PIN instantly, and pay with
+                  bKash, Nagad, Rocket, or TrustBank OTP.
                 </p>
+                <div className="mt-4 flex flex-wrap gap-1.5">
+                  {['bKash', 'Nagad', 'Rocket', 'TrustBank'].map((m) => (
+                    <span
+                      key={m}
+                      className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600"
+                    >
+                      {m}
+                    </span>
+                  ))}
+                </div>
               </div>
-              <div className="mt-4 space-y-2">
-                <Link
-                  to="/login"
-                  className="block w-full text-center bg-daraz hover:bg-daraz-dark text-white font-semibold text-sm py-2.5 rounded-xl transition"
-                >
-                  Sign In
-                </Link>
+              <div className="mt-5 space-y-2.5">
                 <Link
                   to="/register"
+                  className="block w-full text-center bg-slate-900 hover:bg-daraz text-white font-bold text-sm py-2.5 rounded-xl transition-all shadow-sm"
+                >
+                  Create Free Account
+                </Link>
+                <Link
+                  to="/login"
                   className="block w-full text-center bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-sm py-2.5 rounded-xl transition"
                 >
-                  Create Account
+                  Sign In
                 </Link>
               </div>
             </>
@@ -399,15 +420,18 @@ export default function Home() {
       </section>
 
       {/* Value Proposition Strip */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { Icon: ShieldCheck, title: '100% Authentic', sub: 'Verified by Prime Supplier', color: 'text-emerald-600 bg-emerald-50' },
-          { Icon: Landmark, title: 'TrustBank API', sub: 'Instant atomic payments', color: 'text-blue-600 bg-blue-50' },
-          { Icon: Truck, title: 'Auto Fulfillment', sub: 'Live supplier dispatch', color: 'text-daraz bg-daraz-light' },
-          { Icon: PackageCheck, title: 'Order Tracking', sub: 'Real-time status updates', color: 'text-purple-600 bg-purple-50' },
+          { Icon: ShieldCheck, title: '100% Authentic', sub: 'Verified Prime Supplier', color: 'text-emerald-600 bg-emerald-50 border-emerald-100' },
+          { Icon: Landmark, title: 'TrustBank API', sub: 'Idempotent atomic pay', color: 'text-blue-600 bg-blue-50 border-blue-100' },
+          { Icon: Truck, title: 'Auto Fulfillment', sub: 'Live supplier dispatch', color: 'text-daraz bg-orange-50 border-orange-100' },
+          { Icon: PackageCheck, title: 'Live Tracking', sub: 'Real-time order updates', color: 'text-violet-600 bg-violet-50 border-violet-100' },
         ].map(({ Icon, title, sub, color }) => (
-          <div key={title} className="bg-white rounded-xl border border-slate-200/80 px-4 py-3 flex items-center gap-3 shadow-xs">
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${color}`}>
+          <div
+            key={title}
+            className="bg-white rounded-2xl border border-slate-200/70 px-4 py-3.5 flex items-center gap-3.5 card-elevated"
+          >
+            <div className={`w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 ${color}`}>
               <Icon className="w-5 h-5" />
             </div>
             <div>
@@ -418,8 +442,8 @@ export default function Home() {
         ))}
       </section>
 
-      {/* Category Pills (mobile & quick filter) */}
-      <section className="flex items-center gap-2 overflow-x-auto pb-1">
+      {/* Mobile / Quick Category Pills */}
+      <section className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
         {CATEGORIES.map((cat) => {
           const Icon = CAT_ICONS[cat.key] || LayoutGrid;
           const active = activeCat === cat.key;
@@ -427,10 +451,10 @@ export default function Home() {
             <button
               key={cat.id}
               onClick={() => setActiveCat(cat.key)}
-              className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold border transition cursor-pointer ${
+              className={`shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
                 active
-                  ? 'bg-daraz text-white border-daraz shadow-sm'
-                  : 'bg-white text-slate-700 border-slate-200 hover:border-daraz/50'
+                  ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+                  : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400 hover:text-slate-900'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -444,30 +468,30 @@ export default function Home() {
               setActiveCat('all');
               setSearchParams({});
             }}
-            className="shrink-0 text-xs font-semibold text-daraz hover:underline px-2 cursor-pointer"
+            className="shrink-0 text-xs font-bold text-daraz hover:underline px-3 cursor-pointer"
           >
             Clear filter
           </button>
         )}
       </section>
 
-      {/* Filtered View OR Section-Wise View */}
+      {/* Filtered OR Curated Sections */}
       {isFiltering ? (
         <section className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold text-slate-900">
-              {searchQuery ? `Search results for "${searchQuery}"` : `${CATEGORIES.find((c) => c.key === activeCat)?.name}`}
-              <span className="text-sm font-normal text-slate-500 ml-2">
-                ({filteredItems.length} items)
-              </span>
-            </h2>
-          </div>
+          <h2 className="text-xl font-extrabold text-slate-900">
+            {searchQuery
+              ? `Results for "${searchQuery}"`
+              : CATEGORIES.find((c) => c.key === activeCat)?.name}
+            <span className="text-sm font-medium text-slate-400 ml-2">
+              ({filteredItems.length})
+            </span>
+          </h2>
           {filteredItems.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-500">
+            <div className="bg-white rounded-3xl border border-slate-200 p-14 text-center text-slate-500">
               No matching products found.
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-5">
               {filteredItems.map((item) => (
                 <ProductCard key={item.id} item={item} />
               ))}
@@ -476,55 +500,59 @@ export default function Home() {
         </section>
       ) : (
         <>
-          {/* Section 1: Live Buyable Products (3 Required Products) */}
-          <section className="bg-gradient-to-br from-orange-50 via-white to-amber-50 rounded-2xl border border-orange-200/80 p-5 sm:p-6 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+          {/* Section 1: Flagship Live Collection */}
+          <section className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 card-elevated relative overflow-hidden">
+            <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-bl from-orange-100/60 via-transparent to-transparent pointer-events-none" />
+            <div className="relative flex flex-wrap items-end justify-between gap-4 mb-6">
               <div>
-                <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-daraz">
-                  <Sparkles className="w-4 h-4" />
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-daraz mb-1">
+                  <Sparkles className="w-3.5 h-3.5" />
                   Live Checkout Enabled · 3 Exclusive Products
                 </div>
-                <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">
+                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
                   Available Now
                 </h2>
               </div>
               <Link
                 to="/products"
-                className="inline-flex items-center gap-1.5 text-sm font-bold bg-daraz text-white px-4 py-2 rounded-xl hover:bg-daraz-dark transition shadow-sm"
+                className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold bg-daraz hover:bg-daraz-dark text-white px-5 py-2.5 rounded-full transition shadow-md shadow-orange-500/20"
               >
                 <span>Open Cart &amp; Checkout</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+            <div className="relative grid grid-cols-1 sm:grid-cols-3 gap-6">
               {buyableProducts.map((item) => (
                 <ProductCard key={item.id} item={item} />
               ))}
             </div>
           </section>
 
-          {/* Section 2: Flash Sale with Countdown */}
-          <section className="space-y-4">
-            <div className="bg-white rounded-2xl border border-slate-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xs">
-              <div className="flex items-center gap-3">
-                <span className="flex items-center gap-1.5 text-lg font-extrabold text-daraz">
-                  <Zap className="w-5 h-5 fill-daraz" />
+          {/* Section 2: Flash Sale */}
+          <section className="space-y-5">
+            <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-slate-800 text-white rounded-2xl px-6 py-4 flex flex-wrap items-center justify-between gap-4 shadow-lg shadow-slate-900/15">
+              <div className="flex flex-wrap items-center gap-4">
+                <span className="flex items-center gap-2 text-lg sm:text-xl font-extrabold tracking-tight">
+                  <span className="w-8 h-8 rounded-xl bg-daraz flex items-center justify-center">
+                    <Zap className="w-4 h-4 fill-white text-white" />
+                  </span>
                   Flash Sale
                 </span>
-                <span className="hidden sm:inline text-xs font-semibold text-slate-500">
-                  On Sale Now · Ending in
-                </span>
-                <div className="flex items-center gap-1 text-xs font-bold">
-                  <span className="bg-daraz text-white px-2 py-1 rounded-md">{hrs}</span>
+                <span className="text-xs font-medium text-slate-400">Ends in</span>
+                <div className="flex items-center gap-1.5 text-xs font-extrabold font-mono">
+                  <span className="bg-white/10 border border-white/15 px-2.5 py-1.5 rounded-lg">{hrs}</span>
                   <span className="text-daraz">:</span>
-                  <span className="bg-daraz text-white px-2 py-1 rounded-md">{mins}</span>
+                  <span className="bg-white/10 border border-white/15 px-2.5 py-1.5 rounded-lg">{mins}</span>
                   <span className="text-daraz">:</span>
-                  <span className="bg-daraz text-white px-2 py-1 rounded-md">{secs}</span>
+                  <span className="bg-white/10 border border-white/15 px-2.5 py-1.5 rounded-lg">{secs}</span>
                 </div>
               </div>
-              <Link to="/products" className="text-xs sm:text-sm font-bold text-daraz border border-daraz px-3.5 py-1.5 rounded-lg hover:bg-daraz hover:text-white transition">
-                SHOP ALL
+              <Link
+                to="/products"
+                className="text-xs font-bold bg-white text-slate-900 hover:bg-daraz hover:text-white px-4 py-2 rounded-full transition"
+              >
+                Shop All Deals
               </Link>
             </div>
 
@@ -536,14 +564,18 @@ export default function Home() {
           </section>
 
           {/* Section 3: DarazMall */}
-          <section className="space-y-4">
+          <section className="space-y-5">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Store className="w-5 h-5 text-daraz" />
-                <h2 className="text-xl font-bold text-slate-900">DarazMall Official</h2>
-                <span className="text-xs bg-slate-200 text-slate-700 font-semibold px-2.5 py-0.5 rounded-full">
-                  Verified Brands
-                </span>
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-daraz-light text-daraz flex items-center justify-center">
+                  <Store className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-xl font-extrabold tracking-tight text-slate-900">
+                    DarazMall Official
+                  </h2>
+                  <p className="text-xs text-slate-500">Curated authentic gadgets &amp; verified brands</p>
+                </div>
               </div>
             </div>
 
@@ -555,10 +587,12 @@ export default function Home() {
           </section>
 
           {/* Section 4: Just For You */}
-          <section className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xl font-bold text-slate-900">Just For You</h2>
-              <span className="text-xs text-slate-500">Upcoming catalog previews</span>
+          <section className="space-y-5">
+            <div className="flex items-end justify-between">
+              <div>
+                <h2 className="text-xl font-extrabold tracking-tight text-slate-900">Just For You</h2>
+                <p className="text-xs text-slate-500">Upcoming catalog previews</p>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">

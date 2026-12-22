@@ -8,33 +8,36 @@
 export const HERO_SLIDES = [
   {
     id: 'mega-sale',
-    badge: 'MEGA TECH FEST · UP TO 30% OFF',
-    title: 'Flagship Electronics, Instant Bank Checkout',
+    badge: 'MEGA TECH FEST · UP TO 22% OFF',
+    title: 'Flagship Tech. Instant Bank Checkout.',
     subtitle:
-      'Shop our 3 live-stock essentials with instant TrustBank settlement and automated Prime Supplier fulfillment.',
-    ctaText: 'Shop Live Products',
+      'Shop our 3 curated essentials with instant TrustBank settlement, mobile wallet OTP checkout, and verified Prime Supplier fulfillment.',
+    ctaText: 'Shop Live Collection',
     ctaLink: '/products',
-    gradient: 'from-[#f85606] via-[#ff6e27] to-[#f59e0b]',
+    gradient: 'from-slate-950/95 via-slate-900/75 to-[#f85606]/55',
+    heroImage: 'https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=1400&q=85',
   },
   {
     id: 'flash-deals',
     badge: 'FLASH SALE · LIVE NOW',
     title: 'Smartphone X Pro, Earbuds Air & Fit 2',
     subtitle:
-      'Every order triggers a real-time Bank transfer and Supplier verification. Watch all 3 organisations update live.',
-    ctaText: 'Buy Now',
+      'Every order triggers a real-time Bank transfer and Supplier verification. Watch all 3 independent organisations sync live.',
+    ctaText: 'Claim Flash Deal',
     ctaLink: '/products',
-    gradient: 'from-[#1e293b] via-[#0f172a] to-[#f85606]',
+    gradient: 'from-[#1a0902]/95 via-[#7c2d12]/75 to-[#f59e0b]/45',
+    heroImage: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=1400&q=85',
   },
   {
     id: 'daraz-mall',
     badge: 'DARAZMALL · 100% AUTHENTIC',
-    title: 'Verified Supplier Network',
+    title: 'Backed by Verified Supply Chain',
     subtitle:
-      'Backed by Prime Supplier Co. with transparent bank transaction records and instant order tracking.',
+      'Transparent single-use payment vouchers, live balance tracking across every entity, and automatic delivery confirmation.',
     ctaText: 'Track My Orders',
     ctaLink: '/orders',
-    gradient: 'from-[#0f766e] via-[#0d9488] to-[#0284c7]',
+    gradient: 'from-slate-950/95 via-teal-950/75 to-teal-600/45',
+    heroImage: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=1400&q=85',
   },
 ];
 
