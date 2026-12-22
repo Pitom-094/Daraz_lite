@@ -41,10 +41,14 @@ router.post(
       throw new HttpError(409, 'EMAIL_EXISTS', 'An account with this email already exists');
     }
 
+    const allowedRoles = ['USER', 'SELLER', 'DELIVERY'];
+    const requestedRole = String(req.body.role || 'USER').toUpperCase();
+    const role = allowedRoles.includes(requestedRole) ? requestedRole : 'USER';
+
     const passwordHash = await bcrypt.hash(password, 10);
     const [ins] = await pool.query(
       'INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)',
-      [name, email, passwordHash, 'USER']
+      [name, email, passwordHash, role]
     );
 
     const [[user]] = await pool.query('SELECT * FROM users WHERE id = ?', [ins.insertId]);

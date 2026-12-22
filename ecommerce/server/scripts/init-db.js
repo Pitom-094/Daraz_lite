@@ -30,13 +30,20 @@ async function main() {
   await conn.query(fs.readFileSync(path.join(sqlDir, 'seed.sql'), 'utf8'));
   console.log('[ecommerce] Products inserted.');
 
-  // Admin account (to view the organisation's balance and all orders)
-  const hash = await bcrypt.hash('admin123', 10);
-  await conn.query(
-    'INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)',
-    ['Daraz Admin', 'admin@daraz.com', hash, 'ADMIN']
-  );
-  console.log('[ecommerce] Admin user created (admin@daraz.com / admin123).');
+  // Seeded multilayer role accounts
+  const seedUsers = [
+    ['Daraz Admin', 'admin@daraz.com', 'admin123', 'ADMIN'],
+    ['Daraz Official Seller', 'seller@daraz.com', 'seller123', 'SELLER'],
+    ['Kamrul Rider (Delivery)', 'delivery@daraz.com', 'delivery123', 'DELIVERY'],
+  ];
+  for (const [name, email, pass, role] of seedUsers) {
+    const hash = await bcrypt.hash(pass, 10);
+    await conn.query(
+      'INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)',
+      [name, email, hash, role]
+    );
+    console.log(`[ecommerce] ${role} account created (${email} / ${pass}).`);
+  }
 
   await conn.end();
   console.log('[ecommerce] Done.');

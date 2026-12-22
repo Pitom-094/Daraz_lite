@@ -9,7 +9,7 @@ CREATE TABLE users (
   name           VARCHAR(100) NOT NULL,
   email          VARCHAR(150) NOT NULL UNIQUE,
   password_hash  VARCHAR(255) NOT NULL,
-  role           ENUM('USER', 'ADMIN') NOT NULL DEFAULT 'USER',
+  role           ENUM('USER', 'ADMIN', 'SELLER', 'DELIVERY') NOT NULL DEFAULT 'USER',
   bank_account   VARCHAR(20)  NULL,
   bank_secret    VARCHAR(100) NULL,
   created_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP

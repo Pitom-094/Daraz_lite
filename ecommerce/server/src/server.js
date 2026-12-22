@@ -9,6 +9,7 @@ const pool = require('./db');
 const authRoutes = require('./routes/auth');
 const catalogRoutes = require('./routes/catalog');
 const orderRoutes = require('./routes/orders');
+const roleRoutes = require('./routes/roles');
 
 const PORT = Number(process.env.PORT) || 4000;
 
@@ -41,6 +42,7 @@ function buildApp() {
   app.use('/api', authRoutes);
   app.use('/api', catalogRoutes);
   app.use('/api', orderRoutes);
+  app.use('/api', roleRoutes);
 
   // Serve built React UI (if built) so http://localhost:4000 also shows the website
   const clientDist = path.join(__dirname, '..', '..', 'client', 'dist');

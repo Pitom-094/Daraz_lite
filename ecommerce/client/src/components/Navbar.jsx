@@ -5,6 +5,8 @@ import {
   Package,
   Wallet,
   ShieldCheck,
+  Store,
+  Truck,
   LogOut,
   User,
   Search,
@@ -131,7 +133,17 @@ export default function Navbar() {
                 {user.role === 'ADMIN' ? (
                   <NavLink to="/admin" className={linkClass}>
                     <ShieldCheck className="w-4 h-4" />
-                    <span>Admin Console</span>
+                    <span>Admin</span>
+                  </NavLink>
+                ) : user.role === 'SELLER' ? (
+                  <NavLink to="/seller" className={linkClass}>
+                    <Store className="w-4 h-4" />
+                    <span>Seller Center</span>
+                  </NavLink>
+                ) : user.role === 'DELIVERY' ? (
+                  <NavLink to="/delivery" className={linkClass}>
+                    <Truck className="w-4 h-4" />
+                    <span>Delivery Hub</span>
                   </NavLink>
                 ) : (
                   <>

@@ -28,11 +28,19 @@ async function requireAuth(req, res, next) {
   }
 }
 
-function requireAdmin(req, res, next) {
-  if (!req.user || req.user.role !== 'ADMIN') {
-    return next(new HttpError(403, 'FORBIDDEN', 'Admin access required'));
-  }
-  next();
+function requireRoles(...roles) {
+  return (req, res, next) => {
+    if (!req.user || !roles.includes(req.user.role)) {
+      return next(
+        new HttpError(403, 'FORBIDDEN', `Requires role: ${roles.join(' or ')}`)
+      );
+    }
+    next();
+  };
 }
 
-module.exports = { requireAuth, requireAdmin };
+function requireAdmin(req, res, next) {
+  return requireRoles('ADMIN')(req, res, next);
+}
+
+module.exports = { requireAuth, requireAdmin, requireRoles };

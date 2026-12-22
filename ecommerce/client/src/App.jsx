@@ -10,16 +10,29 @@ import Products from './pages/Products';
 import Orders from './pages/Orders';
 import Account from './pages/Account';
 import Admin from './pages/Admin';
+import Seller from './pages/Seller';
+import Delivery from './pages/Delivery';
 
-function Protected({ children, requireBank = true, adminOnly = false }) {
+function homeForRole(user) {
+  if (user.role === 'ADMIN') return '/admin';
+  if (user.role === 'SELLER') return '/seller';
+  if (user.role === 'DELIVERY') return '/delivery';
+  return '/';
+}
+
+function Protected({ children, requireBank = true, allowedRoles }) {
   const { user, loading } = useAuth();
   if (loading) {
     return <div className="p-12 text-center text-slate-500">Loading...</div>;
   }
   if (!user) return <Navigate to="/login" replace />;
-  if (adminOnly && user.role !== 'ADMIN') return <Navigate to="/" replace />;
-  if (!adminOnly && user.role === 'ADMIN') return <Navigate to="/admin" replace />;
-  if (requireBank && !user.bankSetupDone && user.role !== 'ADMIN') {
+  if (allowedRoles && !allowedRoles.includes(user.role)) {
+    return <Navigate to={homeForRole(user)} replace />;
+  }
+  if (!allowedRoles && user.role !== 'USER') {
+    return <Navigate to={homeForRole(user)} replace />;
+  }
+  if (requireBank && user.role === 'USER' && !user.bankSetupDone) {
     return <Navigate to="/bank-setup" replace />;
   }
   return children;
@@ -71,8 +84,24 @@ export default function App() {
               <Route
                 path="/admin"
                 element={
-                  <Protected requireBank={false} adminOnly>
+                  <Protected requireBank={false} allowedRoles={['ADMIN']}>
                     <Admin />
+                  </Protected>
+                }
+              />
+              <Route
+                path="/seller"
+                element={
+                  <Protected requireBank={false} allowedRoles={['SELLER', 'ADMIN']}>
+                    <Seller />
+                  </Protected>
+                }
+              />
+              <Route
+                path="/delivery"
+                element={
+                  <Protected requireBank={false} allowedRoles={['DELIVERY', 'ADMIN']}>
+                    <Delivery />
                   </Protected>
                 }
               />
