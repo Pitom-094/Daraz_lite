@@ -39,18 +39,28 @@ async function lockAccounts(conn, accountNos) {
 }
 
 // Runs `work(conn)` inside a MySQL transaction: COMMIT on success, ROLLBACK on error.
-async function withTransaction(pool, work) {
-  const conn = await pool.getConnection();
-  try {
-    await conn.beginTransaction();
-    const result = await work(conn);
-    await conn.commit();
-    return result;
-  } catch (err) {
-    await conn.rollback();
-    throw err;
-  } finally {
-    conn.release();
+// Under heavy concurrency MySQL may abort a transaction with a deadlock or lock-wait
+// timeout; those are safe to retry because the whole transaction was rolled back.
+const RETRYABLE_DB_ERRORS = new Set(['ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT']);
+
+async function withTransaction(pool, work, { retries = 3 } = {}) {
+  for (let attempt = 0; ; attempt++) {
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const result = await work(conn);
+      await conn.commit();
+      return result;
+    } catch (err) {
+      await conn.rollback().catch(() => {});
+      if (RETRYABLE_DB_ERRORS.has(err.code) && attempt < retries) {
+        await new Promise((r) => setTimeout(r, 20 * 2 ** attempt + Math.random() * 20));
+        continue;
+      }
+      throw err;
+    } finally {
+      conn.release();
+    }
   }
 }
 

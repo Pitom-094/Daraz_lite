@@ -55,14 +55,29 @@ router.post(
   })
 );
 
-// List all accounts (for the bank dashboard). Secrets are never returned.
+// List accounts (for the bank dashboard). Secrets are never returned.
+// Paginated (?page=&limit=) so it stays fast with millions of accounts;
+// totals are computed by MySQL instead of in the browser.
 router.get(
   '/',
   asyncHandler(async (req, res) => {
-    const [rows] = await pool.query(
-      'SELECT account_no, holder_name, balance, type, created_at FROM accounts ORDER BY account_no'
-    );
-    res.json({ accounts: rows });
+    const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 500);
+    const page = Math.max(Number(req.query.page) || 1, 1);
+    const offset = (page - 1) * limit;
+    const [[rows], [[totals]]] = await Promise.all([
+      pool.query(
+        'SELECT account_no, holder_name, balance, type, created_at FROM accounts ORDER BY account_no LIMIT ? OFFSET ?',
+        [limit, offset]
+      ),
+      pool.query('SELECT COUNT(*) AS total_accounts, COALESCE(SUM(balance), 0) AS total_balance FROM accounts'),
+    ]);
+    res.json({
+      accounts: rows,
+      page,
+      limit,
+      total_accounts: totals.total_accounts,
+      total_balance: Number(totals.total_balance),
+    });
   })
 );
 

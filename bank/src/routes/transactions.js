@@ -36,9 +36,42 @@ function parseTxnId(raw) {
   return id;
 }
 
+// Idempotency key from the `Idempotency-Key` header or body. Same key => same transaction.
+function getIdempotencyKey(req) {
+  const raw = req.get('idempotency-key') || req.body.idempotency_key;
+  if (!raw) return null;
+  const key = String(raw).trim();
+  if (!key) return null;
+  if (key.length > 100) throw new HttpError(400, 'VALIDATION_ERROR', 'Idempotency key too long (max 100)');
+  return key;
+}
+
+async function findByIdempotencyKey(conn, key) {
+  const [rows] = await conn.query('SELECT * FROM transactions WHERE idempotency_key = ?', [key]);
+  return rows[0];
+}
+
+// A replayed request must describe exactly the same payment, otherwise it's a client bug
+function assertSameRequest(existing, { from, to, amount, kind }) {
+  if (
+    existing.from_account !== from ||
+    existing.to_account !== to ||
+    Number(existing.amount) !== amount ||
+    existing.kind !== kind
+  ) {
+    throw new HttpError(
+      409,
+      'IDEMPOTENCY_CONFLICT',
+      'This idempotency key was already used for a different transaction'
+    );
+  }
+}
+
 // ---------------------------------------------------------------
 // POST /api/transfer  - instant transfer
-// body: { from_account, secret, to_account, amount, note? }
+// body: { from_account, secret, to_account, amount, note?, idempotency_key? }
+// If the same idempotency key is sent again (e.g. the caller timed out and retried),
+// the original transaction is returned and money is NOT moved a second time.
 // ---------------------------------------------------------------
 transferRouter.post(
   '/',
@@ -48,35 +81,60 @@ transferRouter.post(
     const to = String(req.body.to_account);
     const amount = parseAmount(req.body.amount);
     const note = req.body.note ? String(req.body.note).slice(0, 255) : null;
+    const idemKey = getIdempotencyKey(req);
 
     if (from === to) throw new HttpError(400, 'SAME_ACCOUNT', 'Cannot transfer to the same account');
 
-    const result = await withTransaction(pool, async (conn) => {
-      const accounts = await lockAccounts(conn, [from, to]);
-      const payer = accounts[from];
-      const receiver = accounts[to];
+    const replay = async () => {
+      const existing = await findByIdempotencyKey(pool, idemKey);
+      if (!existing) return false;
+      assertSameRequest(existing, { from, to, amount, kind: 'TRANSFER' });
+      const payer = await authenticateAccount(pool, from, req.body.secret);
+      res.status(200).json({
+        message: 'Transfer already processed',
+        replayed: true,
+        transaction: existing,
+        balance: payer.balance,
+      });
+      return true;
+    };
 
-      if (!payer) throw new HttpError(404, 'ACCOUNT_NOT_FOUND', `Account ${from} does not exist`);
-      if (!receiver) throw new HttpError(404, 'ACCOUNT_NOT_FOUND', `Account ${to} does not exist`);
-      if (payer.secret !== String(req.body.secret)) {
-        throw new HttpError(401, 'INVALID_SECRET', 'Invalid account secret');
-      }
-      if (payer.balance < amount) {
-        throw new HttpError(400, 'INSUFFICIENT_FUNDS', `Insufficient balance. Available: ${payer.balance}`);
-      }
+    if (idemKey && (await replay())) return;
 
-      await conn.query('UPDATE accounts SET balance = balance - ? WHERE account_no = ?', [amount, from]);
-      await conn.query('UPDATE accounts SET balance = balance + ? WHERE account_no = ?', [amount, to]);
-      const [ins] = await conn.query(
-        `INSERT INTO transactions (from_account, to_account, amount, kind, status, note, completed_at)
-         VALUES (?, ?, ?, 'TRANSFER', 'COMPLETED', ?, NOW())`,
-        [from, to, amount, note]
-      );
+    let result;
+    try {
+      result = await withTransaction(pool, async (conn) => {
+        const accounts = await lockAccounts(conn, [from, to]);
+        const payer = accounts[from];
+        const receiver = accounts[to];
 
-      const txn = await getTxn(conn, ins.insertId);
-      const [[{ balance }]] = await conn.query('SELECT balance FROM accounts WHERE account_no = ?', [from]);
-      return { txn, balance };
-    });
+        if (!payer) throw new HttpError(404, 'ACCOUNT_NOT_FOUND', `Account ${from} does not exist`);
+        if (!receiver) throw new HttpError(404, 'ACCOUNT_NOT_FOUND', `Account ${to} does not exist`);
+        if (payer.secret !== String(req.body.secret)) {
+          throw new HttpError(401, 'INVALID_SECRET', 'Invalid account secret');
+        }
+        if (payer.balance < amount) {
+          throw new HttpError(400, 'INSUFFICIENT_FUNDS', `Insufficient balance. Available: ${payer.balance}`);
+        }
+
+        await conn.query('UPDATE accounts SET balance = balance - ? WHERE account_no = ?', [amount, from]);
+        await conn.query('UPDATE accounts SET balance = balance + ? WHERE account_no = ?', [amount, to]);
+        const [ins] = await conn.query(
+          `INSERT INTO transactions (from_account, to_account, amount, kind, status, note, idempotency_key, completed_at)
+           VALUES (?, ?, ?, 'TRANSFER', 'COMPLETED', ?, ?, NOW())`,
+          [from, to, amount, note, idemKey]
+        );
+
+        const txn = await getTxn(conn, ins.insertId);
+        const [[{ balance }]] = await conn.query('SELECT balance FROM accounts WHERE account_no = ?', [from]);
+        return { txn, balance };
+      });
+    } catch (err) {
+      // Two identical requests raced: the loser's whole transaction (incl. balance changes)
+      // was rolled back by the UNIQUE constraint, so return the winner's result.
+      if (idemKey && err.code === 'ER_DUP_ENTRY' && (await replay())) return;
+      throw err;
+    }
 
     res.status(201).json({
       message: 'Transfer successful',
@@ -88,7 +146,7 @@ transferRouter.post(
 
 // ---------------------------------------------------------------
 // POST /api/transactions  - create a COLLECTABLE record
-// body: { from_account, secret, to_account, amount, note? }
+// body: { from_account, secret, to_account, amount, note?, idempotency_key? }
 // Money is NOT moved yet; the receiver collects it later.
 // ---------------------------------------------------------------
 txnRouter.post(
@@ -99,10 +157,21 @@ txnRouter.post(
     const to = String(req.body.to_account);
     const amount = parseAmount(req.body.amount);
     const note = req.body.note ? String(req.body.note).slice(0, 255) : null;
+    const idemKey = getIdempotencyKey(req);
 
     if (from === to) throw new HttpError(400, 'SAME_ACCOUNT', 'Payer and receiver cannot be the same account');
 
     const payer = await authenticateAccount(pool, from, req.body.secret);
+
+    const replay = async () => {
+      const existing = await findByIdempotencyKey(pool, idemKey);
+      if (!existing) return false;
+      assertSameRequest(existing, { from, to, amount, kind: 'COLLECTABLE' });
+      res.status(200).json({ message: 'Transaction record already exists', replayed: true, transaction: existing });
+      return true;
+    };
+    if (idemKey && (await replay())) return;
+
     const [[receiver]] = await pool.query('SELECT account_no FROM accounts WHERE account_no = ?', [to]);
     if (!receiver) throw new HttpError(404, 'ACCOUNT_NOT_FOUND', `Account ${to} does not exist`);
 
@@ -111,11 +180,17 @@ txnRouter.post(
       throw new HttpError(400, 'INSUFFICIENT_FUNDS', `Insufficient balance. Available: ${payer.balance}`);
     }
 
-    const [ins] = await pool.query(
-      `INSERT INTO transactions (from_account, to_account, amount, kind, status, note)
-       VALUES (?, ?, ?, 'COLLECTABLE', 'PENDING', ?)`,
-      [from, to, amount, note]
-    );
+    let ins;
+    try {
+      [ins] = await pool.query(
+        `INSERT INTO transactions (from_account, to_account, amount, kind, status, note, idempotency_key)
+         VALUES (?, ?, ?, 'COLLECTABLE', 'PENDING', ?, ?)`,
+        [from, to, amount, note, idemKey]
+      );
+    } catch (err) {
+      if (idemKey && err.code === 'ER_DUP_ENTRY' && (await replay())) return;
+      throw err;
+    }
     const txn = await getTxn(pool, ins.insertId);
     res.status(201).json({ message: 'Transaction record created', transaction: txn });
   })

@@ -4,6 +4,7 @@
   "private": true,
   "description": "CSE-446 Lab 5 - E-commerce, Supplier and Bank API project",
   "workspaces": [
+    "common",
     "bank",
     "supplier",
     "ecommerce/server",
@@ -15,10 +16,13 @@
     "test:supplier": "npm run test -w supplier",
     "test:ecom": "npm run test -w ecommerce-server",
     "test:all": "npm run test:bank && npm run test:supplier && npm run test:ecom",
+    "test:load": "node scripts/load-test.js",
     "dev": "concurrently -k -n BANK,SUPPLIER,ECOM,CLIENT -c yellow,cyan,magenta,green \"npm run dev -w bank\" \"npm run dev -w supplier\" \"npm run dev -w ecommerce-server\" \"npm run dev -w ecommerce-client\"",
-    "start": "concurrently -k -n BANK,SUPPLIER,ECOM -c yellow,cyan,magenta \"npm start -w bank\" \"npm start -w supplier\" \"npm start -w ecommerce-server\""
+    "build": "npm run build -w ecommerce-client",
+    "start": "concurrently -k -n BANK,SUPPLIER,ECOM -c yellow,cyan,magenta \"npm run start:cluster -w bank\" \"npm run start:cluster -w supplier\" \"npm run start:cluster -w ecommerce-server\""
   },
   "devDependencies": {
+    "autocannon": "^8.0.0",
     "concurrently": "^9.1.0"
   }
 }

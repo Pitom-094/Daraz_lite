@@ -219,6 +219,20 @@ async function main() {
     check('after supplier deliver -> order becomes SUPPLIED', ordCheck.data.order?.status === 'SUPPLIED', ordCheck.data);
   }
 
+  // Idempotency test: same Idempotency-Key sent twice in parallel -> charged ONCE, same order returned
+  const idemKey = `test-idem-${Date.now()}`;
+  const balBeforeIdem = (await call(ECOM, 'GET', '/balance', null, token)).data.balance;
+  const [i1, i2] = await Promise.all([
+    call(ECOM, 'POST', '/orders', { items: [{ product_id: buds.id, quantity: 1 }], idempotency_key: idemKey }, token),
+    call(ECOM, 'POST', '/orders', { items: [{ product_id: buds.id, quantity: 1 }], idempotency_key: idemKey }, token),
+  ]);
+  const balAfterIdem = (await call(ECOM, 'GET', '/balance', null, token)).data.balance;
+  check(
+    'parallel duplicate checkout with same idempotency_key -> same order, charged once',
+    i1.data?.order?.id && i1.data.order.id === i2.data?.order?.id && Math.abs((balBeforeIdem - balAfterIdem) - 3500) < 0.01,
+    { id1: i1.data?.order?.id, id2: i2.data?.order?.id, diff: balBeforeIdem - balAfterIdem }
+  );
+
   // Low-balance failure test (Fatima 3003 has 2000, phone costs 25000)
   const lowEmail = `fatima_${Date.now()}@test.com`;
   const regLow = await call(ECOM, 'POST', '/auth/register', { name: 'Fatima', email: lowEmail, password: 'pass' });

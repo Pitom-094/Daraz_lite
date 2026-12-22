@@ -136,8 +136,8 @@
       const accounts = accRes.accounts || [];
       const txns = txnRes.transactions || [];
 
-      document.getElementById('statAccounts').textContent = accounts.length;
-      const total = accounts.reduce((s, a) => s + Number(a.balance), 0);
+      document.getElementById('statAccounts').textContent = accRes.total_accounts ?? accounts.length;
+      const total = accRes.total_balance ?? accounts.reduce((s, a) => s + Number(a.balance), 0);
       document.getElementById('statTotalMoney').textContent = fmt(total);
       document.getElementById('statTxns').textContent = txns.length;
 

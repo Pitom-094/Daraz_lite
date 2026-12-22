@@ -26,3 +26,6 @@ CREATE TABLE supplies (
   created_at     TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
+
+CREATE INDEX idx_supplies_order  ON supplies(ecom_order_id);
+CREATE INDEX idx_supplies_status ON supplies(status, id);

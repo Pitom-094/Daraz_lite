@@ -73,8 +73,8 @@ async function getFullOrder(orderId) {
 }
 
 // ---------------------------------------------------------------
-// POST /api/orders  - checkout flow
-// body: { items: [{ product_id, quantity }], auto_deliver? }
+// POST /api/orders  - checkout flow (supports Idempotency-Key)
+// body: { items: [{ product_id, quantity }], auto_deliver?, payment_method?, bank_secret?, idempotency_key? }
 // ---------------------------------------------------------------
 router.post(
   '/orders',
@@ -82,6 +82,27 @@ router.post(
   asyncHandler(async (req, res) => {
     if (!req.user.bank_account || !req.user.bank_secret) {
       throw new HttpError(400, 'BANK_NOT_LINKED', 'Please complete your bank account setup first');
+    }
+
+    const rawKey = req.get('idempotency-key') || req.body.idempotency_key;
+    const idemKey = rawKey ? String(rawKey).trim().slice(0, 100) : null;
+
+    // Replay check: if this user already placed an order with this key, return it immediately
+    if (idemKey) {
+      const [existing] = await pool.query(
+        'SELECT id FROM orders WHERE user_id = ? AND idempotency_key = ?',
+        [req.user.id, idemKey]
+      );
+      if (existing[0]) {
+        const order = await getFullOrder(existing[0].id);
+        const bal = await getBankBalance(req.user.bank_account, req.user.bank_secret, req.id).catch(() => null);
+        return res.status(200).json({
+          message: 'Order already processed',
+          replayed: true,
+          order,
+          user_balance: bal?.balance ?? null,
+        });
+      }
     }
 
     const requestedItems = parseOrderItems(req.body.items);
@@ -128,7 +149,8 @@ router.post(
       checkoutSecret,
       ECOM_ACC(),
       totalAmount,
-      `[${paymentMethod}${mobileTag}] Order payment by ${req.user.email}`
+      `[${paymentMethod}${mobileTag}] Order payment by ${req.user.email}`,
+      { idempotencyKey: idemKey ? `pay:${req.user.id}:${idemKey}` : undefined, requestId: req.id }
     );
 
     // 2. Save the PAID order + items in ecommerce_db
@@ -137,9 +159,9 @@ router.post(
     try {
       await conn.beginTransaction();
       const [ins] = await conn.query(
-        `INSERT INTO orders (user_id, total_amount, supplier_amount, status, payment_txn_id)
-         VALUES (?, ?, ?, 'PAID', ?)`,
-        [req.user.id, totalAmount, supplierAmount, payRes.transaction.id]
+        `INSERT INTO orders (user_id, total_amount, supplier_amount, status, payment_method, idempotency_key, payment_txn_id)
+         VALUES (?, ?, ?, 'PAID', ?, ?, ?)`,
+        [req.user.id, totalAmount, supplierAmount, paymentMethod, idemKey, payRes.transaction.id]
       );
       orderId = ins.insertId;
 
@@ -153,12 +175,28 @@ router.post(
       await conn.commit();
     } catch (err) {
       await conn.rollback();
+      // Parallel duplicate checkout with the same idempotency key: return the winner's order
+      if (idemKey && err.code === 'ER_DUP_ENTRY') {
+        const [existing] = await pool.query(
+          'SELECT id FROM orders WHERE user_id = ? AND idempotency_key = ?',
+          [req.user.id, idemKey]
+        );
+        if (existing[0]) {
+          const order = await getFullOrder(existing[0].id);
+          return res.status(200).json({
+            message: 'Order already processed',
+            replayed: true,
+            order,
+            user_balance: payRes.balance,
+          });
+        }
+      }
       throw err;
     } finally {
       conn.release();
     }
 
-    // 3. Create COLLECTABLE record on Bank (e-commerce -> supplier)
+    // 3. Create COLLECTABLE record on Bank (e-commerce -> supplier), idempotent by orderId
     let supplyTxnId = null;
     let supplierError = null;
 
@@ -168,7 +206,8 @@ router.post(
         ECOM_SEC(),
         SUPPLIER_ACC(),
         supplierAmount,
-        `Supply for order #${orderId}`
+        `Supply for order #${orderId}`,
+        { idempotencyKey: `supply:order:${orderId}`, requestId: req.id }
       );
       supplyTxnId = txnRes.transaction.id;
       await pool.query(
@@ -186,7 +225,7 @@ router.post(
     // 4. Submit supply request to Supplier with the transaction record
     if (supplyTxnId) {
       try {
-        await requestSupply(orderId, supplyTxnId, supplierItems, req.body.auto_deliver);
+        await requestSupply(orderId, supplyTxnId, supplierItems, req.body.auto_deliver, req.id);
       } catch (err) {
         supplierError = `Supplier request pending: ${err.message}`;
         await pool.query('UPDATE orders SET failure_reason = ? WHERE id = ?', [
@@ -289,18 +328,24 @@ router.post(
 );
 
 // ---------------------------------------------------------------
-// GET /api/orders  - current user's orders
+// GET /api/orders?page=&limit=  - current user's orders (paginated)
 // ---------------------------------------------------------------
 router.get(
   '/orders',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const [rows] = await pool.query(
-      'SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT 100',
-      [req.user.id]
-    );
+    const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
+    const page = Math.max(Number(req.query.page) || 1, 1);
+    const offset = (page - 1) * limit;
+    const [[rows], [[{ total }]]] = await Promise.all([
+      pool.query(
+        'SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT ? OFFSET ?',
+        [req.user.id, limit, offset]
+      ),
+      pool.query('SELECT COUNT(*) AS total FROM orders WHERE user_id = ?', [req.user.id]),
+    ]);
     const orders = await attachItems(rows);
-    res.json({ orders });
+    res.json({ orders, page, limit, total });
   })
 );
 
@@ -342,14 +387,21 @@ router.get(
   requireAuth,
   requireAdmin,
   asyncHandler(async (req, res) => {
-    const [rows] = await pool.query(
-      `SELECT o.*, u.name AS user_name, u.email AS user_email
-       FROM orders o
-       JOIN users u ON u.id = o.user_id
-       ORDER BY o.id DESC LIMIT 200`
-    );
+    const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 500);
+    const page = Math.max(Number(req.query.page) || 1, 1);
+    const offset = (page - 1) * limit;
+    const [[rows], [[{ total }]]] = await Promise.all([
+      pool.query(
+        `SELECT o.*, u.name AS user_name, u.email AS user_email
+         FROM orders o
+         JOIN users u ON u.id = o.user_id
+         ORDER BY o.id DESC LIMIT ? OFFSET ?`,
+        [limit, offset]
+      ),
+      pool.query('SELECT COUNT(*) AS total FROM orders'),
+    ]);
     const orders = await attachItems(rows);
-    res.json({ orders });
+    res.json({ orders, page, limit, total });
   })
 );
 

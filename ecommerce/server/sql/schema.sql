@@ -29,14 +29,16 @@ CREATE TABLE products (
 );
 
 -- Order lifecycle:
--- PAID -> PROCESSING (sent to supplier) -> SUPPLIED
+-- PENDING_PAYMENT -> PAID -> PROCESSING (sent to supplier) -> SUPPLIED
 -- FAILED if something breaks after payment.
 CREATE TABLE orders (
   id               INT            NOT NULL AUTO_INCREMENT PRIMARY KEY,
   user_id          INT            NOT NULL,
   total_amount     DECIMAL(12, 2) NOT NULL,   -- charged to the user
   supplier_amount  DECIMAL(12, 2) NOT NULL,   -- paid to the supplier
-  status           ENUM('PAID', 'PROCESSING', 'SUPPLIED', 'FAILED') NOT NULL DEFAULT 'PAID',
+  status           ENUM('PENDING_PAYMENT', 'PAID', 'PROCESSING', 'SUPPLIED', 'FAILED') NOT NULL DEFAULT 'PENDING_PAYMENT',
+  payment_method   VARCHAR(20)    NULL,
+  idempotency_key  VARCHAR(100)   NULL,       -- client checkout key: double-click / retry = same order
   payment_txn_id   INT            NULL,       -- bank txn: user -> e-commerce
   supply_txn_id    INT            NULL,       -- bank txn: e-commerce -> supplier
   failure_reason   VARCHAR(255)   NULL,
@@ -45,6 +47,10 @@ CREATE TABLE orders (
   supplied_at      TIMESTAMP      NULL,
   CONSTRAINT fk_order_user FOREIGN KEY (user_id) REFERENCES users(id)
 );
+
+CREATE INDEX idx_orders_user   ON orders(user_id, id);
+CREATE INDEX idx_orders_status ON orders(status, id);
+CREATE UNIQUE INDEX uq_orders_idempotency ON orders(user_id, idempotency_key);
 
 CREATE TABLE order_items (
   id                  INT            NOT NULL AUTO_INCREMENT PRIMARY KEY,

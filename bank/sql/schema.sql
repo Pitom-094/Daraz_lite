@@ -25,6 +25,7 @@ CREATE TABLE transactions (
   kind          ENUM('TRANSFER', 'COLLECTABLE') NOT NULL,
   status        ENUM('PENDING', 'COMPLETED', 'CANCELLED') NOT NULL DEFAULT 'PENDING',
   note          VARCHAR(255)   NULL,
+  idempotency_key VARCHAR(100) NULL,             -- same key = same transaction, never charged twice
   created_at    TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   completed_at  TIMESTAMP      NULL,
   CONSTRAINT fk_txn_from FOREIGN KEY (from_account) REFERENCES accounts(account_no),
@@ -34,3 +35,5 @@ CREATE TABLE transactions (
 
 CREATE INDEX idx_txn_from ON transactions(from_account);
 CREATE INDEX idx_txn_to   ON transactions(to_account);
+CREATE INDEX idx_txn_status ON transactions(status, id);
+CREATE UNIQUE INDEX uq_txn_idempotency ON transactions(idempotency_key);

@@ -198,7 +198,7 @@ router.post(
 );
 
 // ---------------------------------------------------------------
-// GET /api/supplies?status=&limit=
+// GET /api/supplies?status=&page=&limit=
 // ---------------------------------------------------------------
 router.get(
   '/supplies',
@@ -209,13 +209,18 @@ router.get(
       where.push('status = ?');
       params.push(String(req.query.status).toUpperCase());
     }
-    const limit = Math.min(Number(req.query.limit) || 100, 500);
-    const [rows] = await pool.query(
-      `SELECT * FROM supplies ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-       ORDER BY id DESC LIMIT ${limit}`,
-      params
-    );
-    res.json({ supplies: rows });
+    const whereSql = where.length ? 'WHERE ' + where.join(' AND ') : '';
+    const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 500);
+    const page = Math.max(Number(req.query.page) || 1, 1);
+    const offset = (page - 1) * limit;
+    const [[rows], [[{ total }]]] = await Promise.all([
+      pool.query(
+        `SELECT * FROM supplies ${whereSql} ORDER BY id DESC LIMIT ? OFFSET ?`,
+        [...params, limit, offset]
+      ),
+      pool.query(`SELECT COUNT(*) AS total FROM supplies ${whereSql}`, params),
+    ]);
+    res.json({ supplies: rows, page, limit, total });
   })
 );
 

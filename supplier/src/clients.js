@@ -1,59 +1,58 @@
 /**
  * HTTP clients for talking to the Bank and E-commerce services.
- * All inter-organisation communication happens strictly over HTTP APIs.
+ * Uses the shared resilient HTTP client (timeouts, retries on transient errors, request tracing).
  */
+const { httpRequest } = require('common');
 const { HttpError } = require('./utils');
 
 const BANK_API = () => process.env.BANK_API_URL || 'http://localhost:4001/api';
 const ECOM_API = () => process.env.ECOMMERCE_API_URL || 'http://localhost:4000/api';
 
-async function postJson(url, body, serviceName) {
+async function postJson(url, body, serviceName, { retries = 0, requestId, idempotencyKey } = {}) {
   let res;
   try {
-    res = await fetch(url, {
+    res = await httpRequest(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      body,
+      retries,
+      requestId,
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {},
     });
   } catch (err) {
     throw new HttpError(
-      502,
+      err.code === 'UPSTREAM_TIMEOUT' ? 504 : 502,
       `${serviceName.toUpperCase()}_UNAVAILABLE`,
-      `Could not reach ${serviceName} service (${err.cause?.code || err.message})`
+      `Could not reach ${serviceName} service (${err.message})`
     );
   }
-
-  let data = {};
-  try {
-    data = await res.json();
-  } catch {}
 
   if (!res.ok) {
     throw new HttpError(
       res.status,
-      data.code || `${serviceName.toUpperCase()}_ERROR`,
-      data.error || `${serviceName} request failed (${res.status})`,
-      { remote: data }
+      res.data?.code || `${serviceName.toUpperCase()}_ERROR`,
+      res.data?.error || `${serviceName} request failed (${res.status})`,
+      { remote: res.data }
     );
   }
 
-  return data;
+  return res.data;
 }
 
-// Ask the Bank for the supplier's current balance
-async function getBankBalance() {
+// Ask the Bank for the supplier's current balance (read-only, safe to retry)
+async function getBankBalance(requestId) {
   return postJson(
     `${BANK_API()}/accounts/balance`,
     {
       account_no: process.env.SUPPLIER_BANK_ACCOUNT,
       secret: process.env.SUPPLIER_BANK_SECRET,
     },
-    'bank'
+    'bank',
+    { retries: 2, requestId }
   );
 }
 
 // Validate & collect a COLLECTABLE transaction from the Bank
-async function collectBankTransaction(txnId, expectedAmount) {
+async function collectBankTransaction(txnId, expectedAmount, requestId) {
   return postJson(
     `${BANK_API()}/transactions/${txnId}/collect`,
     {
@@ -61,12 +60,13 @@ async function collectBankTransaction(txnId, expectedAmount) {
       secret: process.env.SUPPLIER_BANK_SECRET,
       expected_amount: expectedAmount,
     },
-    'bank'
+    'bank',
+    { retries: 0, requestId }
   );
 }
 
-// Notify the E-commerce organisation that an order has been supplied
-async function notifyEcommerceSupplied(ecomOrderId, supplyId, txnId) {
+// Notify the E-commerce organisation that an order has been supplied (idempotent callback, safe to retry)
+async function notifyEcommerceSupplied(ecomOrderId, supplyId, txnId, requestId) {
   return postJson(
     `${ECOM_API()}/supplier/callback`,
     {
@@ -75,7 +75,8 @@ async function notifyEcommerceSupplied(ecomOrderId, supplyId, txnId) {
       txn_id: txnId,
       status: 'SUPPLIED',
     },
-    'ecommerce'
+    'ecommerce',
+    { retries: 2, requestId }
   );
 }
 

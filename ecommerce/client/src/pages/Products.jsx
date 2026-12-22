@@ -31,6 +31,7 @@ export default function Products() {
   const [payStep, setPayStep] = useState('details'); // 'details' | 'otp'
   const [generatedOtp, setGeneratedOtp] = useState('');
   const [otpInput, setOtpInput] = useState('');
+  const [checkoutKey, setCheckoutKey] = useState('');
   const [payError, setPayError] = useState('');
 
   useEffect(() => {
@@ -69,6 +70,7 @@ export default function Products() {
     setMobileNumber('');
     setOtpInput('');
     setGeneratedOtp('');
+    setCheckoutKey(crypto.randomUUID ? crypto.randomUUID() : `chk-${Date.now()}-${Math.random()}`);
     setPayStep('details');
     setShowPayModal(true);
   }
@@ -112,7 +114,9 @@ export default function Products() {
         mobile_number: mobileNumber.trim(),
         bank_secret: pin,
       };
-      const { data } = await api.post('/orders', payload);
+      const { data } = await api.post('/orders', payload, {
+        headers: { 'Idempotency-Key': checkoutKey },
+      });
       setResult({ ...data, paidVia: payMethod });
       setQuantities({});
       setShowPayModal(false);
