@@ -107,6 +107,20 @@ export default function Seller() {
     }
   }
 
+  async function handleAssignRider(orderId, riderId) {
+    setError('');
+    setNotice('');
+    try {
+      const res = await api.post(`/seller/orders/${orderId}/assign-delivery`, {
+        delivery_man_id: riderId ? Number(riderId) : null,
+      });
+      setNotice(res.data.message);
+      await load();
+    } catch (err) {
+      setError(getErrorMessage(err, 'Could not assign delivery man'));
+    }
+  }
+
   async function handleDelete(p) {
     if (!window.confirm(`Delete "${p.name}"?`)) return;
     setError('');
@@ -316,6 +330,7 @@ export default function Seller() {
                   <th className="px-5 py-3">Method</th>
                   <th className="px-5 py-3">Amount</th>
                   <th className="px-5 py-3">Profit</th>
+                  <th className="px-5 py-3">Assigned Rider</th>
                   <th className="px-5 py-3">Status</th>
                 </tr>
               </thead>
@@ -336,6 +351,20 @@ export default function Seller() {
                     <td className="px-5 py-3 font-bold">৳{Number(o.total_amount).toLocaleString()}</td>
                     <td className="px-5 py-3 font-bold text-emerald-700">
                       ৳{(Number(o.total_amount) - Number(o.supplier_amount)).toLocaleString()}
+                    </td>
+                    <td className="px-5 py-3">
+                      <select
+                        value={o.delivery_man_id || ''}
+                        onChange={(e) => handleAssignRider(o.id, e.target.value)}
+                        className="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-daraz/30 cursor-pointer"
+                      >
+                        <option value="">Unassigned</option>
+                        {(data?.delivery_men || []).map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.name}
+                          </option>
+                        ))}
+                      </select>
                     </td>
                     <td className="px-5 py-3">
                       <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">

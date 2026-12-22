@@ -5,8 +5,9 @@
  * POST   /api/seller/products            add a new product with optional discount (SELLER / ADMIN)
  * PUT    /api/seller/products/:id        modify product details, price, cost, or discount (SELLER / ADMIN)
  * DELETE /api/seller/products/:id        delete a product not used in past orders (SELLER / ADMIN)
+ * POST   /api/seller/orders/:id/assign-delivery  assign a delivery man to an order (SELLER / ADMIN)
  *
- * GET    /api/delivery/orders            delivery queue with customer & item info (DELIVERY / ADMIN)
+ * GET    /api/delivery/orders            delivery queue assigned to this rider (DELIVERY / ADMIN)
  * POST   /api/delivery/orders/:id/deliver mark an order as SUPPLIED (DELIVERY / ADMIN)
  */
 const express = require('express');
@@ -54,10 +55,15 @@ router.get(
     );
 
     const [orders] = await pool.query(
-      `SELECT o.*, u.name AS user_name, u.email AS user_email
+      `SELECT o.*, u.name AS user_name, u.email AS user_email, d.name AS delivery_man_name
        FROM orders o
        JOIN users u ON u.id = o.user_id
+       LEFT JOIN users d ON d.id = o.delivery_man_id
        ORDER BY o.id DESC LIMIT 100`
+    );
+
+    const [deliveryMen] = await pool.query(
+      "SELECT id, name, email FROM users WHERE role = 'DELIVERY' ORDER BY id"
     );
 
     if (orders.length) {
@@ -116,6 +122,7 @@ router.get(
       },
       products: mappedProducts,
       orders,
+      delivery_men: deliveryMen,
     });
   })
 );
@@ -229,6 +236,53 @@ router.delete(
 );
 
 // ---------------------------------------------------------------
+// POST /api/seller/orders/:id/assign-delivery
+// body: { delivery_man_id }
+// ---------------------------------------------------------------
+router.post(
+  '/seller/orders/:id/assign-delivery',
+  requireAuth,
+  requireRoles('SELLER', 'ADMIN'),
+  asyncHandler(async (req, res) => {
+    const orderId = Number(req.params.id);
+    if (!Number.isInteger(orderId) || orderId <= 0) {
+      throw new HttpError(400, 'VALIDATION_ERROR', 'Invalid order id');
+    }
+    const riderId = req.body.delivery_man_id ? Number(req.body.delivery_man_id) : null;
+    if (riderId !== null) {
+      if (!Number.isInteger(riderId) || riderId <= 0) {
+        throw new HttpError(400, 'VALIDATION_ERROR', 'Invalid delivery_man_id');
+      }
+      const [[rider]] = await pool.query(
+        "SELECT id, name FROM users WHERE id = ? AND role = 'DELIVERY'",
+        [riderId]
+      );
+      if (!rider) {
+        throw new HttpError(404, 'RIDER_NOT_FOUND', 'Selected delivery man does not exist');
+      }
+    }
+
+    const [[order]] = await pool.query('SELECT id FROM orders WHERE id = ?', [orderId]);
+    if (!order) throw new HttpError(404, 'ORDER_NOT_FOUND', `Order #${orderId} not found`);
+
+    await pool.query('UPDATE orders SET delivery_man_id = ? WHERE id = ?', [riderId, orderId]);
+    const [[updated]] = await pool.query(
+      `SELECT o.*, d.name AS delivery_man_name
+       FROM orders o
+       LEFT JOIN users d ON d.id = o.delivery_man_id
+       WHERE o.id = ?`,
+      [orderId]
+    );
+    res.json({
+      message: riderId
+        ? `Order #${orderId} assigned to ${updated.delivery_man_name}`
+        : `Order #${orderId} unassigned`,
+      order: updated,
+    });
+  })
+);
+
+// ---------------------------------------------------------------
 // GET /api/delivery/orders
 // ---------------------------------------------------------------
 router.get(
@@ -236,12 +290,16 @@ router.get(
   requireAuth,
   requireRoles('DELIVERY', 'ADMIN'),
   asyncHandler(async (req, res) => {
+    const isAdmin = req.user.role === 'ADMIN';
     const [orders] = await pool.query(
-      `SELECT o.*, u.name AS customer_name, u.email AS customer_email
+      `SELECT o.*, u.name AS customer_name, u.email AS customer_email, d.name AS delivery_man_name
        FROM orders o
        JOIN users u ON u.id = o.user_id
+       LEFT JOIN users d ON d.id = o.delivery_man_id
+       ${isAdmin ? '' : 'WHERE o.delivery_man_id = ?'}
        ORDER BY FIELD(o.status, 'PROCESSING', 'PAID', 'SUPPLIED', 'FAILED'), o.id DESC
-       LIMIT 100`
+       LIMIT 100`,
+      isAdmin ? [] : [req.user.id]
     );
 
     if (orders.length) {
@@ -280,6 +338,9 @@ router.post(
 
     const [[order]] = await pool.query('SELECT * FROM orders WHERE id = ?', [orderId]);
     if (!order) throw new HttpError(404, 'ORDER_NOT_FOUND', `Order #${orderId} not found`);
+    if (req.user.role === 'DELIVERY' && order.delivery_man_id !== req.user.id) {
+      throw new HttpError(403, 'FORBIDDEN', 'This order is not assigned to you');
+    }
     if (order.status === 'FAILED') {
       throw new HttpError(409, 'INVALID_STATE', 'Failed orders cannot be delivered');
     }

@@ -35,6 +35,7 @@ async function main() {
     ['Daraz Admin', 'admin@daraz.com', 'admin123', 'ADMIN'],
     ['Daraz Official Seller', 'seller@daraz.com', 'seller123', 'SELLER'],
     ['Kamrul Rider (Delivery)', 'delivery@daraz.com', 'delivery123', 'DELIVERY'],
+    ['Sajib Rider (Delivery)', 'delivery2@daraz.com', 'delivery123', 'DELIVERY'],
   ];
   for (const [name, email, pass, role] of seedUsers) {
     const hash = await bcrypt.hash(pass, 10);

@@ -42,15 +42,18 @@ CREATE TABLE orders (
   idempotency_key  VARCHAR(100)   NULL,       -- client checkout key: double-click / retry = same order
   payment_txn_id   INT            NULL,       -- bank txn: user -> e-commerce
   supply_txn_id    INT            NULL,       -- bank txn: e-commerce -> supplier
+  delivery_man_id  INT            NULL,       -- assigned DELIVERY user (set by Seller)
   failure_reason   VARCHAR(255)   NULL,
   created_at       TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at       TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   supplied_at      TIMESTAMP      NULL,
-  CONSTRAINT fk_order_user FOREIGN KEY (user_id) REFERENCES users(id)
+  CONSTRAINT fk_order_user     FOREIGN KEY (user_id)         REFERENCES users(id),
+  CONSTRAINT fk_order_delivery FOREIGN KEY (delivery_man_id) REFERENCES users(id)
 );
 
-CREATE INDEX idx_orders_user   ON orders(user_id, id);
-CREATE INDEX idx_orders_status ON orders(status, id);
+CREATE INDEX idx_orders_user     ON orders(user_id, id);
+CREATE INDEX idx_orders_status   ON orders(status, id);
+CREATE INDEX idx_orders_delivery ON orders(delivery_man_id, id);
 CREATE UNIQUE INDEX uq_orders_idempotency ON orders(user_id, idempotency_key);
 
 CREATE TABLE order_items (

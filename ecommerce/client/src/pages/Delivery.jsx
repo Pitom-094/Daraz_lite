@@ -100,7 +100,7 @@ export default function Delivery() {
         <div className="text-center py-12 text-slate-500">Loading delivery queue...</div>
       ) : orders.length === 0 ? (
         <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-slate-500 card-elevated">
-          No deliveries assigned yet.
+          No deliveries assigned to you yet. Once the Seller assigns an order to you, it will appear here automatically.
         </div>
       ) : (
         <div className="space-y-4">
