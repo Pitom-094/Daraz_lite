@@ -19,13 +19,14 @@ CREATE TABLE users (
 -- price         = what the user pays
 -- supplier_cost = what the e-commerce org pays the supplier
 CREATE TABLE products (
-  id             INT            NOT NULL AUTO_INCREMENT PRIMARY KEY,
-  sku            VARCHAR(30)    NOT NULL UNIQUE,   -- shared id with the supplier
-  name           VARCHAR(100)   NOT NULL,
-  description    TEXT           NULL,
-  image_url      VARCHAR(255)   NULL,
-  price          DECIMAL(12, 2) NOT NULL,
-  supplier_cost  DECIMAL(12, 2) NOT NULL
+  id                INT            NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  sku               VARCHAR(30)    NOT NULL UNIQUE,   -- shared id with the supplier
+  name              VARCHAR(100)   NOT NULL,
+  description       TEXT           NULL,
+  image_url         VARCHAR(255)   NULL,
+  price             DECIMAL(12, 2) NOT NULL,
+  supplier_cost     DECIMAL(12, 2) NOT NULL,
+  discount_percent  DECIMAL(5, 2)  NOT NULL DEFAULT 0.00
 );
 
 -- Order lifecycle:

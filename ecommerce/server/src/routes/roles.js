@@ -1,16 +1,38 @@
 /**
  * Role-based portal routes for Seller & Delivery Man (mounted at /api)
  *
- * GET  /api/seller/overview            products, sales metrics, and recent orders (SELLER / ADMIN)
- * GET  /api/delivery/orders            delivery queue with customer & item info (DELIVERY / ADMIN)
- * POST /api/delivery/orders/:id/deliver mark an order as SUPPLIED (DELIVERY / ADMIN)
+ * GET    /api/seller/overview            profile, catalog, sales metrics & recent orders (SELLER / ADMIN)
+ * POST   /api/seller/products            add a new product with optional discount (SELLER / ADMIN)
+ * PUT    /api/seller/products/:id        modify product details, price, cost, or discount (SELLER / ADMIN)
+ * DELETE /api/seller/products/:id        delete a product not used in past orders (SELLER / ADMIN)
+ *
+ * GET    /api/delivery/orders            delivery queue with customer & item info (DELIVERY / ADMIN)
+ * POST   /api/delivery/orders/:id/deliver mark an order as SUPPLIED (DELIVERY / ADMIN)
  */
 const express = require('express');
 const pool = require('../db');
-const { HttpError, asyncHandler } = require('../utils');
+const { HttpError, asyncHandler, requireFields } = require('../utils');
 const { requireAuth, requireRoles } = require('../middleware/auth');
+const catalogRoutes = require('./catalog');
 
 const router = express.Router();
+
+function parseMoney(val, name) {
+  const n = Number(val);
+  if (!Number.isFinite(n) || n <= 0) {
+    throw new HttpError(400, 'INVALID_AMOUNT', `${name} must be a positive number`);
+  }
+  return Math.round(n * 100) / 100;
+}
+
+function parseDiscount(val) {
+  if (val === undefined || val === null || val === '') return 0;
+  const n = Number(val);
+  if (!Number.isFinite(n) || n < 0 || n > 90) {
+    throw new HttpError(400, 'VALIDATION_ERROR', 'Discount must be between 0% and 90%');
+  }
+  return Math.round(n * 100) / 100;
+}
 
 // ---------------------------------------------------------------
 // GET /api/seller/overview
@@ -21,21 +43,21 @@ router.get(
   requireRoles('SELLER', 'ADMIN'),
   asyncHandler(async (req, res) => {
     const [products] = await pool.query(
-      `SELECT p.id, p.sku, p.name, p.description, p.price, p.supplier_cost,
+      `SELECT p.id, p.sku, p.name, p.description, p.image_url, p.price, p.supplier_cost, p.discount_percent,
               COALESCE(SUM(oi.quantity), 0) AS units_sold,
               COALESCE(SUM(oi.quantity * oi.unit_price), 0) AS revenue,
               COALESCE(SUM(oi.quantity * (oi.unit_price - oi.unit_supplier_cost)), 0) AS profit
        FROM products p
        LEFT JOIN order_items oi ON oi.product_id = p.id
        GROUP BY p.id
-       ORDER BY p.id`
+       ORDER BY p.id DESC`
     );
 
     const [orders] = await pool.query(
       `SELECT o.*, u.name AS user_name, u.email AS user_email
        FROM orders o
        JOIN users u ON u.id = o.user_id
-       ORDER BY o.id DESC LIMIT 50`
+       ORDER BY o.id DESC LIMIT 100`
     );
 
     if (orders.length) {
@@ -55,25 +77,154 @@ router.get(
       for (const o of orders) o.items = map.get(o.id) || [];
     }
 
-    const totalRevenue = products.reduce((s, p) => s + Number(p.revenue), 0);
-    const totalProfit = products.reduce((s, p) => s + Number(p.profit), 0);
-    const totalUnits = products.reduce((s, p) => s + Number(p.units_sold), 0);
+    const mappedProducts = products.map((p) => {
+      const price = Number(p.price);
+      const discount = Number(p.discount_percent || 0);
+      const effectivePrice =
+        discount > 0 ? Math.round(price * (1 - discount / 100) * 100) / 100 : price;
+      return {
+        ...p,
+        price,
+        supplier_cost: Number(p.supplier_cost),
+        discount_percent: discount,
+        effective_price: effectivePrice,
+        units_sold: Number(p.units_sold),
+        revenue: Number(p.revenue),
+        profit: Number(p.profit),
+      };
+    });
+
+    const totalRevenue = mappedProducts.reduce((s, p) => s + p.revenue, 0);
+    const totalProfit = mappedProducts.reduce((s, p) => s + p.profit, 0);
+    const totalUnits = mappedProducts.reduce((s, p) => s + p.units_sold, 0);
+    const activeDiscounts = mappedProducts.filter((p) => p.discount_percent > 0).length;
 
     res.json({
+      profile: {
+        name: req.user.name,
+        email: req.user.email,
+        role: req.user.role,
+        joined_at: req.user.created_at,
+      },
       summary: {
         total_revenue: Math.round(totalRevenue * 100) / 100,
         total_profit: Math.round(totalProfit * 100) / 100,
         total_units_sold: totalUnits,
         total_orders: orders.length,
+        total_products: mappedProducts.length,
+        active_discounts: activeDiscounts,
       },
-      products: products.map((p) => ({
-        ...p,
-        units_sold: Number(p.units_sold),
-        revenue: Number(p.revenue),
-        profit: Number(p.profit),
-      })),
+      products: mappedProducts,
       orders,
     });
+  })
+);
+
+// ---------------------------------------------------------------
+// POST /api/seller/products  - Add a new product
+// ---------------------------------------------------------------
+router.post(
+  '/seller/products',
+  requireAuth,
+  requireRoles('SELLER', 'ADMIN'),
+  asyncHandler(async (req, res) => {
+    requireFields(req.body, ['sku', 'name', 'price', 'supplier_cost']);
+    const sku = String(req.body.sku).trim().toUpperCase().replace(/\s+/g, '-');
+    const name = String(req.body.name).trim();
+    const description = req.body.description ? String(req.body.description).trim() : '';
+    const imageUrl = req.body.image_url ? String(req.body.image_url).trim() : null;
+    const price = parseMoney(req.body.price, 'Price');
+    const supplierCost = parseMoney(req.body.supplier_cost, 'Supplier cost');
+    const discountPercent = parseDiscount(req.body.discount_percent);
+
+    const [dup] = await pool.query('SELECT id FROM products WHERE sku = ?', [sku]);
+    if (dup.length > 0) {
+      throw new HttpError(409, 'SKU_EXISTS', `Product SKU "${sku}" already exists`);
+    }
+
+    const [ins] = await pool.query(
+      `INSERT INTO products (sku, name, description, image_url, price, supplier_cost, discount_percent)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [sku, name, description, imageUrl, price, supplierCost, discountPercent]
+    );
+    catalogRoutes.clearProductCache();
+    const [[created]] = await pool.query('SELECT * FROM products WHERE id = ?', [ins.insertId]);
+    res.status(201).json({ message: 'Product added successfully', product: created });
+  })
+);
+
+// ---------------------------------------------------------------
+// PUT /api/seller/products/:id  - Modify product / discount
+// ---------------------------------------------------------------
+router.put(
+  '/seller/products/:id',
+  requireAuth,
+  requireRoles('SELLER', 'ADMIN'),
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new HttpError(400, 'VALIDATION_ERROR', 'Invalid product id');
+    }
+
+    const [[existing]] = await pool.query('SELECT * FROM products WHERE id = ?', [id]);
+    if (!existing) throw new HttpError(404, 'PRODUCT_NOT_FOUND', `Product #${id} not found`);
+
+    const name = req.body.name !== undefined ? String(req.body.name).trim() : existing.name;
+    const description =
+      req.body.description !== undefined ? String(req.body.description).trim() : existing.description;
+    const imageUrl =
+      req.body.image_url !== undefined ? (String(req.body.image_url).trim() || null) : existing.image_url;
+    const price = req.body.price !== undefined ? parseMoney(req.body.price, 'Price') : existing.price;
+    const supplierCost =
+      req.body.supplier_cost !== undefined
+        ? parseMoney(req.body.supplier_cost, 'Supplier cost')
+        : existing.supplier_cost;
+    const discountPercent =
+      req.body.discount_percent !== undefined
+        ? parseDiscount(req.body.discount_percent)
+        : existing.discount_percent;
+
+    await pool.query(
+      `UPDATE products
+       SET name = ?, description = ?, image_url = ?, price = ?, supplier_cost = ?, discount_percent = ?
+       WHERE id = ?`,
+      [name, description, imageUrl, price, supplierCost, discountPercent, id]
+    );
+    catalogRoutes.clearProductCache();
+    const [[updated]] = await pool.query('SELECT * FROM products WHERE id = ?', [id]);
+    res.json({ message: 'Product updated successfully', product: updated });
+  })
+);
+
+// ---------------------------------------------------------------
+// DELETE /api/seller/products/:id
+// ---------------------------------------------------------------
+router.delete(
+  '/seller/products/:id',
+  requireAuth,
+  requireRoles('SELLER', 'ADMIN'),
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new HttpError(400, 'VALIDATION_ERROR', 'Invalid product id');
+    }
+    const [[existing]] = await pool.query('SELECT id FROM products WHERE id = ?', [id]);
+    if (!existing) throw new HttpError(404, 'PRODUCT_NOT_FOUND', `Product #${id} not found`);
+
+    try {
+      await pool.query('DELETE FROM products WHERE id = ?', [id]);
+    } catch (err) {
+      if (err.code === 'ER_ROW_IS_REFERENCED_2') {
+        throw new HttpError(
+          409,
+          'PRODUCT_HAS_ORDERS',
+          'Cannot delete a product that already has customer orders. Edit its price or discount instead.'
+        );
+      }
+      throw err;
+    }
+    catalogRoutes.clearProductCache();
+    res.json({ message: 'Product deleted successfully' });
   })
 );
 

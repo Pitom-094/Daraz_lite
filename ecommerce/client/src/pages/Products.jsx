@@ -55,11 +55,14 @@ export default function Products() {
   }
 
   const selectedItems = products
-    .map((p) => ({ product: p, quantity: quantities[p.id] || 0 }))
+    .map((p) => {
+      const unitPrice = p.discount_percent > 0 ? p.effective_price : p.price;
+      return { product: { ...p, unitPrice }, quantity: quantities[p.id] || 0 };
+    })
     .filter((x) => x.quantity > 0);
 
   const totalAmount = selectedItems.reduce(
-    (sum, x) => sum + x.product.price * x.quantity,
+    (sum, x) => sum + x.product.unitPrice * x.quantity,
     0
   );
 
@@ -214,11 +217,11 @@ export default function Products() {
                 <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                   <div>
                     <span className="text-xl font-extrabold text-daraz">
-                      ৳{Number(p.price).toLocaleString()}
+                      ৳{Number(p.discount_percent > 0 ? p.effective_price : p.price).toLocaleString()}
                     </span>
-                    {meta.originalPrice && (
+                    {(p.discount_percent > 0 || meta.originalPrice) && (
                       <div className="text-xs text-slate-400 line-through">
-                        ৳{Number(meta.originalPrice).toLocaleString()}
+                        ৳{Number(p.discount_percent > 0 ? p.price : meta.originalPrice).toLocaleString()}
                       </div>
                     )}
                   </div>
@@ -272,11 +275,11 @@ export default function Products() {
                     <div>
                       <div className="font-medium text-slate-800">{product.name}</div>
                       <div className="text-xs text-slate-500">
-                        {quantity} × ৳{Number(product.price).toLocaleString()}
+                        {quantity} × ৳{Number(product.unitPrice).toLocaleString()}
                       </div>
                     </div>
                     <div className="font-semibold text-slate-900">
-                      ৳{(product.price * quantity).toLocaleString()}
+                      ৳{(product.unitPrice * quantity).toLocaleString()}
                     </div>
                   </div>
                 ))}

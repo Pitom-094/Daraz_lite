@@ -120,12 +120,15 @@ router.post(
       if (!prod) {
         throw new HttpError(400, 'INVALID_PRODUCT', `Product #${reqItem.product_id} does not exist`);
       }
-      totalAmount += prod.price * reqItem.quantity;
+      const discount = Number(prod.discount_percent || 0);
+      const effectivePrice =
+        discount > 0 ? Math.round(prod.price * (1 - discount / 100) * 100) / 100 : Number(prod.price);
+      totalAmount += effectivePrice * reqItem.quantity;
       supplierAmount += prod.supplier_cost * reqItem.quantity;
       lineItems.push({
         product_id: prod.id,
         quantity: reqItem.quantity,
-        unit_price: prod.price,
+        unit_price: effectivePrice,
         unit_supplier_cost: prod.supplier_cost,
       });
       supplierItems.push({ sku: prod.sku, quantity: reqItem.quantity });

@@ -165,11 +165,18 @@ export default function Home() {
 
   const buyableProducts = useMemo(
     () =>
-      products.map((p) => ({
-        ...p,
-        ...(PRODUCT_META[p.sku] || {}),
-        comingSoon: false,
-      })),
+      products.map((p) => {
+        const meta = PRODUCT_META[p.sku] || {};
+        const hasSellerDiscount = Number(p.discount_percent) > 0;
+        return {
+          ...p,
+          ...meta,
+          price: hasSellerDiscount ? p.effective_price : p.price,
+          originalPrice: hasSellerDiscount ? p.price : meta.originalPrice,
+          discount: hasSellerDiscount ? `-${p.discount_percent}%` : meta.discount,
+          comingSoon: false,
+        };
+      }),
     [products]
   );
 

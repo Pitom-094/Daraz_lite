@@ -34,13 +34,13 @@ const STYLES = {
   'CS-VR': { bg: 'from-purple-600 to-indigo-900', Icon: Glasses, tag: 'Coming Soon' },
 };
 
-export default function ProductVisual({ sku, className = 'h-44', badge }) {
+export default function ProductVisual({ sku, imageUrl, className = 'h-44', badge }) {
   const [imgFailed, setImgFailed] = useState(false);
   const cfg = STYLES[sku] || { bg: 'from-slate-500 to-slate-700', Icon: Package, tag: 'Item' };
   const Icon = cfg.Icon;
   const label = badge || cfg.tag;
-  const isLive = label.toLowerCase().includes('buy') || label.toLowerCase().includes('stock');
-  const photoUrl = PRODUCT_PHOTOS[sku];
+  const isLive = label.toLowerCase().includes('buy') || label.toLowerCase().includes('stock') || label.toLowerCase().includes('active');
+  const photoUrl = imageUrl || PRODUCT_PHOTOS[sku];
 
   return (
     <div
